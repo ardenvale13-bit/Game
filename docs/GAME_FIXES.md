@@ -43,4 +43,4 @@ Keys persist in tab session storage for refresh recovery. Peer public keys are p
 
 Tests exercise real Web Crypto over three simulated Realtime channels, per-recipient projections, reconnects, spoofed sender IDs, replay rejection and final-message delivery. Rules tests cover legal/illegal moves, unique puzzles, tied scoring, vote rejection, local identity and Guess Betrayal host migration. They do not replace hosted Supabase/browser end-to-end verification.
 
-The earlier Guess Betrayal migration and server-only credentials described in `GUESS_BETRAYAL.md` are still required and remain unapplied. These other fixes add no remote schema or package dependency.
+The Guess Betrayal schema was subsequently applied and database permissions tested on 2026-12-14; production credentials were confirmed already present. See `GUESS_BETRAYAL.md`. Activation also exposed an unbundled Node ESM import failure, now covered by `tests/guessBetrayalRuntime.test.mjs` and explicit `.js` server imports. The other game fixes add no remote schema or package dependency.

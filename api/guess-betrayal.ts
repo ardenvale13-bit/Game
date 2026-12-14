@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
-import { handleRequest } from '../server/guessBetrayalService';
-import type { Repository, Request } from '../server/guessBetrayalService';
+import { handleRequest } from '../server/guessBetrayalService.js';
+import type { Repository, Request } from '../server/guessBetrayalService.js';
 
 interface GBRequest extends IncomingMessage { body?: Request }
 interface GBResponse extends ServerResponse { status: (code: number) => GBResponse; json: (body: unknown) => void }

@@ -1,7 +1,7 @@
 // Private authoritative state. Only viewFor() output may leave the server.
-import { getRandomQuestion } from '../src/games/guess-betrayal/questionData';
-import type { QuestionCategory } from '../src/games/guess-betrayal/questionData';
-import { shuffleArray } from '../src/utils/random';
+import { getRandomQuestion } from '../src/games/guess-betrayal/questionData.js';
+import type { QuestionCategory } from '../src/games/guess-betrayal/questionData.js';
+import { shuffleArray } from '../src/utils/random.js';
 
 export interface Identity { id: string; name: string; avatarId: string; avatarFilename: string; isHost: boolean }
 export interface Player extends Identity { score: number; roundScore: number; lastSeen: number; left: boolean }

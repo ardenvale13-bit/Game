@@ -1,6 +1,6 @@
-import { command, createGame, tick, viewFor } from './guessBetrayal';
-import type { Command, Game, Identity } from './guessBetrayal';
-import type { QuestionCategory } from '../src/games/guess-betrayal/questionData';
+import { command, createGame, tick, viewFor } from './guessBetrayal.js';
+import type { Command, Game, Identity } from './guessBetrayal.js';
+import type { QuestionCategory } from '../src/games/guess-betrayal/questionData.js';
 
 export interface Row { room_code: string; revision: string; state: Game }
 export interface Repository {

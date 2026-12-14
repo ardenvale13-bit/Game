@@ -8,7 +8,9 @@ The server shuffles the submitted answers once. Everyone except the spotlight vo
 
 Requested round counts round up to a multiple of the starting roster size. Each player gets the same number of scheduled spotlight turns. Voided rounds consume their slot rather than retrying. Missing spotlight truth or fewer than two bluffs voids a round without revealing answers or awarding points. Other missing bluffs are omitted. Missing votes earn nothing. Explicit departures take effect immediately; lost heartbeats have a 30-second reconnect grace. With fewer than three active players the game ends early, so equal completed turns cannot be guaranteed after departures.
 
-## Server setup (not applied by this change)
+## Server setup
+
+Production status (2026-12-14): the schema below was applied through the SQL editor to Game Night Creation (`phprmiqxuawiukmgvspu`). Verified RLS enabled, no `anon`/`authenticated` read access, and successful server-role insert/read/revision update in a rolled-back transaction. Production Vercel already has `SUPABASE_SERVICE_ROLE_KEY` and a matching `SUPABASE_URL`; no credential change was needed. The security advisor reports zero errors; its five existing warnings concern `public.rooms`.
 
 1. Apply `supabase/migrations/20261214_guess_betrayal_private.sql` to the app's Supabase database.
 2. Set `SUPABASE_URL` (or the existing `VITE_SUPABASE_URL`) and server-only `SUPABASE_SERVICE_ROLE_KEY` in the API environment. Never prefix the service key with `VITE_`.
@@ -24,7 +26,7 @@ The host's Lobby button closes its local run; the next Guess Betrayal launch sta
 
 ## Validation
 
-`npm test` includes the existing Who Said That tests and Guess Betrayal's engine, three-session service, concurrency, recovery and rendered-role-screen tests. The service tests use a serialized in-memory repository with the same revision contract as the database adapter. They do not prove an applied database migration, RLS configuration, hosted API connectivity or a live multi-browser session. Run `npm run build` and `npm run typecheck:guess-betrayal` before deployment. No migration, deployment or push is performed as part of this redesign.
+`npm test` includes the existing Who Said That tests and Guess Betrayal's engine, three-session service, concurrency, recovery and rendered-role-screen tests. The service tests use a serialized in-memory repository with the same revision contract as the database adapter. `test:guess-betrayal-api` also compiles and imports the unbundled Node ESM server output and verifies the HTTP handler reaches its mocked database adapter. This catches server imports without `.js` extensions, which bundled tests and the Vite build miss. Run `npm run build` and `npm run typecheck:guess-betrayal` before deployment. A live multi-browser game is still not covered by these tests.
 
 ## Changed files
 
