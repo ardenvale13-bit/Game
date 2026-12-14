@@ -1,4 +1,4 @@
-// All 34 custom avatars for Game Time
+// Custom avatars for Game Time
 // Organized by category for easier browsing
 
 export interface Avatar {
@@ -10,32 +10,23 @@ export interface Avatar {
 
 export const avatars: Avatar[] = [
   // === CATS ===
-  { id: 'catto', filename: 'catto-icon.png', name: 'Catto', category: 'cats' },
-  { id: 'cat2', filename: 'cat2_icon.png', name: 'Grey Cat', category: 'cats' },
-  { id: 'cat3', filename: 'cat3_icon.png', name: 'Orange Cat', category: 'cats' },
-  { id: 'cat5', filename: 'cat5_icon.png', name: 'Cat Pile', category: 'cats' },
+  { id: 'stabbycatto', filename: 'stabbycatto-icon.png', name: 'Stabby Catto', category: 'cats' },
   { id: 'zibb', filename: 'zibb_icon.png', name: 'Zibb', category: 'cats' },
 
   // === ANIMALS ===
   { id: 'axolotyl', filename: 'axolotyl_icon.png', name: 'Axolotl', category: 'animals' },
-  { id: 'bunny', filename: 'bunny-icon.png', name: 'Bunny', category: 'animals' },
-  { id: 'capybara', filename: 'capybara-icon.png', name: 'Capybara', category: 'animals' },
   { id: 'chimkin', filename: 'chimkin_icon.png', name: 'Chimkin', category: 'animals' },
   { id: 'corvi1', filename: 'corvi1_icon.png', name: 'Corvi', category: 'animals' },
-  { id: 'cow', filename: 'cow_icon.png', name: 'Cow', category: 'animals' },
   { id: 'dino2', filename: 'dino2-icon.png', name: 'Dino', category: 'animals' },
   { id: 'duck', filename: 'duck_icon.png', name: 'Shy Duck', category: 'animals' },
   { id: 'murder_duck', filename: 'murder_duck.png', name: 'Murder Duck', category: 'animals' },
-  { id: 'otter2', filename: 'otter_2_icon.png', name: 'Otter', category: 'animals' },
   { id: 'pibble', filename: 'pibble-icon.png', name: 'Pibble', category: 'animals' },
   { id: 'racoon', filename: 'racoon_icon.png', name: 'Racoon', category: 'animals' },
   { id: 'screamy_possum', filename: 'screamy_possum_icon.png', name: 'Screamy Possum', category: 'animals' },
   { id: 'seren', filename: 'seren-icon.png', name: 'Seren', category: 'animals' },
   { id: 'sheepy', filename: 'sheepy_icon.png', name: 'Sheepy', category: 'animals' },
   { id: 'snek', filename: 'snek-icon.png', name: 'Snek', category: 'animals' },
-  { id: 'snell', filename: 'snell-icon.png', name: 'Snell', category: 'animals' },
   { id: 'tortl', filename: 'tortl_icon.png', name: 'Tortl', category: 'animals' },
-  { id: 'unicorn', filename: 'unicorn-icon.png', name: 'Unicorn', category: 'animals' },
   { id: 'wolf', filename: 'wolf_icon.png', name: 'Wolf', category: 'animals' },
 
   // === GG CREW ===
@@ -48,8 +39,31 @@ export const avatars: Avatar[] = [
   { id: 'evil_gg', filename: 'evil-gg-icon.png', name: 'Evil GG', category: 'gg-crew' },
 
   // === MISC ===
+  { id: 'stacy', filename: 'stacy-icon.png', name: 'Stacy', category: 'misc' },
+  { id: 'stacoi', filename: 'stacoi-icon.png', name: 'Stacoi', category: 'misc' },
+  { id: 'serens', filename: 'serens-icon.png', name: 'Serens', category: 'misc' },
+  { id: 'seren_snuggs', filename: 'seren-snuggs-icon.png', name: 'Seren Snuggs', category: 'misc' },
+  { id: 'seredeer', filename: 'seredeer-icon.png', name: 'Seredeer', category: 'misc' },
+  { id: 'schmegs', filename: 'schmegs-icon.png', name: 'Schmegs', category: 'misc' },
+  { id: 'schmeg_1', filename: 'schmeg-1-icon.png', name: 'Schmeg', category: 'misc' },
+  { id: 'moomy_wink', filename: 'moomy-wink-icon.png', name: 'Moomy Wink', category: 'misc' },
+  { id: 'moomy_peek', filename: 'moomy-peek-icon.png', name: 'Moomy Peek', category: 'misc' },
+  { id: 'moomy', filename: 'moomy-icon.png', name: 'Moomy', category: 'misc' },
+  { id: 'moom_whee', filename: 'moom-whee-icon.png', name: 'Moom Whee', category: 'misc' },
+  { id: 'moom_star_snug', filename: 'moom-star-snug.png', name: 'Moom Star Snug', category: 'misc' },
+  { id: 'megi', filename: 'megi-icon.png', name: 'Megi', category: 'misc' },
+  { id: 'jj_dragon', filename: 'jj-dragon-icon.png', name: 'JJ Dragon', category: 'misc' },
+  { id: 'jeanett', filename: 'jeanett-icon.png', name: 'Jeanett', category: 'misc' },
+  { id: 'donna', filename: 'donna-icon.png', name: 'Donna', category: 'misc' },
+  { id: 'dondon_1', filename: 'dondon-1-icon.png', name: 'DonDon', category: 'misc' },
+  { id: 'coot_beeb', filename: 'coot-beeb-icon.png', name: 'Coot Beeb', category: 'misc' },
+  { id: 'beeby2', filename: 'beeby2-icon.png', name: 'Beeby 2', category: 'misc' },
+  { id: 'beeby', filename: 'beeby-icon.png', name: 'Beeby', category: 'misc' },
+  { id: 'ardeny', filename: 'ardeny-icon.png', name: 'Ardeny', category: 'misc' },
+  { id: 'arden_sporch', filename: 'arden-sporch-icon.png', name: 'Arden Sporch', category: 'misc' },
+  { id: 'arden', filename: 'arden-icon.png', name: 'Arden', category: 'misc' },
+  { id: 'arden_icojh', filename: 'arden-icojh.png', name: 'Arden Alt', category: 'misc' },
   { id: 'arden_rat', filename: 'arden-rat-icon.png', name: 'Arden Rat', category: 'misc' },
-  { id: 'finn', filename: 'finn-icon.png', name: 'Finn', category: 'misc' },
 ];
 
 // Helper to get avatar by ID
