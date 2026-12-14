@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import useLobbyStore from '../store/lobbyStore';
 import type { GameType, Player } from '../store/lobbyStore';
 import { CATEGORY_INFO } from '../games/guess-betrayal/questionData';
+import { clearBoardState } from '../lib/boardSession';
 import { useRealtimeRoom } from '../hooks/useRealtimeRoom';
 import type { PresencePlayer, BroadcastEvent } from '../hooks/useRealtimeRoom';
 import { deleteRoom, findRoom, updateRoomHost } from '../lib/roomService';
@@ -253,6 +254,7 @@ export default function Lobby() {
         }
         break;
       case 'game_start':
+        clearBoardState(roomCode || '', String(event.payload.game));
         if (event.payload.roundCount !== undefined) {
           setRoundCount(event.payload.roundCount as number);
         }
@@ -309,6 +311,7 @@ export default function Lobby() {
 
   const handleStartGame = () => {
     if (!hostPlayer || !canStartGame() || !selectedGame) return;
+    clearBoardState(roomCode || '', selectedGame);
     startGame();
     // Broadcast to all clients to start (include settings)
     sendEvent('game_start', { game: selectedGame, roundCount, gbCategory, unoMode });
@@ -372,7 +375,7 @@ export default function Lobby() {
     if (game === 'checkers') return 2;
     if (game === 'chess') return 2;
 
-    if (game === 'guess-betrayal') return 4;
+    if (game === 'guess-betrayal') return 3;
     if (game === 'who-said-that') return 3;
     if (game === 'meme') return 3;
     if (game === 'familyfeud') return 6;
@@ -645,6 +648,7 @@ export default function Lobby() {
         )}
 
         {/* Guess Betrayal settings - host only */}
+        {selectedGame === 'guess-betrayal' && <p className="text-muted">Everyone pretends to be one player. Can you spot their real answer?</p>}
         {hostPlayer && selectedGame === 'guess-betrayal' && (
           <>
             <div className="mt-3">
@@ -690,6 +694,7 @@ export default function Lobby() {
                 ))}
               </div>
             </div>
+            <p className="text-muted" style={{ fontSize: '0.85rem' }}>The total rounds up to a complete spotlight rotation: {Math.ceil(roundCount / players.length) * players.length} rounds, {Math.ceil(roundCount / players.length)} turn(s) per player. Minimum 3 players.</p>
           </>
         )}
 

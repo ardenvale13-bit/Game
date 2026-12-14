@@ -124,6 +124,7 @@ const useCodenamesStore = create<CodenamesGameState & CodenamesActions>((set, ge
   // --- Team setup ---
   setPlayerTeamRole: (playerId, team, role) => {
     set((s) => {
+      if (!['lobby', 'team-setup'].includes(s.phase) || !['pink', 'blue'].includes(team) || !['spymaster', 'operative'].includes(role)) return s;
       // Check capacity
       const teamPlayers = s.players.filter(p => p.team === team && p.role === role && p.id !== playerId);
       const maxForRole = role === 'spymaster' ? 2 : 7;
@@ -138,6 +139,7 @@ const useCodenamesStore = create<CodenamesGameState & CodenamesActions>((set, ge
   },
 
   clearPlayerTeamRole: (playerId) => {
+    if (!['lobby', 'team-setup'].includes(get().phase)) return;
     set((s) => ({
       players: s.players.map(p =>
         p.id === playerId ? { ...p, team: null, role: null } : p

@@ -1,10 +1,13 @@
 // Shared hook for syncing simple turn-based board games via Supabase Realtime
 // Host-authoritative: host owns game state, broadcasts to opponent after each move
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { boardKey, clearBoardState, saveBoardState } from '../lib/boardSession';
+import type { BoardGame } from '../lib/boardSession';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 interface UseBoardGameSyncOptions {
+  game: BoardGame;
   roomCode: string;
   playerId: string;
   isHost: boolean;
@@ -28,9 +31,7 @@ interface BoardGameSync {
   forceEnded: boolean;
 }
 
-export function useBoardGameSync({ roomCode, playerId, isHost: _isHost }: UseBoardGameSyncOptions): BoardGameSync {
-  // _isHost kept in interface for callers; may be used for future host-specific logic
-  void _isHost;
+export function useBoardGameSync({ roomCode, playerId, isHost, game }: UseBoardGameSyncOptions): BoardGameSync {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [receivedState, setReceivedState] = useState<unknown | null>(null);
@@ -40,22 +41,33 @@ export function useBoardGameSync({ roomCode, playerId, isHost: _isHost }: UseBoa
   useEffect(() => {
     if (!roomCode || !playerId) return;
 
-    const channel = supabase.channel(`board-game-${roomCode}`, {
-      config: { broadcast: { self: false } },
-    });
+    const channel = privateGameChannel(`board:${game}:${roomCode}`, playerId, isHost);
 
     channel
       .on('broadcast', { event: 'board_state' }, ({ payload }) => {
+        if (isHost) return;
+        saveBoardState(roomCode, game, payload.state);
         setReceivedState(payload.state);
+        setIsReady(true);
+      })
+      .on('broadcast', { event: 'board_request' }, () => {
+        if (!isHost) return;
+        const saved = sessionStorage.getItem(boardKey(roomCode, game));
+        if (saved) channel.send({ type: 'broadcast', event: 'board_state', payload: { state: JSON.parse(saved) } });
       })
       .on('broadcast', { event: 'board_move' }, ({ payload }) => {
+        if (!isHost) return;
         setReceivedMove(payload.move);
       })
       .on('broadcast', { event: 'board_force_end' }, () => {
+        clearBoardState(roomCode, game);
         setForceEnded(true);
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') setIsReady(true);
+        if (status === 'SUBSCRIBED') {
+          setIsReady(isHost);
+          if (!isHost) channel.send({ type: 'broadcast', event: 'board_request', payload: {} });
+        } else setIsReady(false);
       });
 
     channelRef.current = channel;
@@ -65,15 +77,17 @@ export function useBoardGameSync({ roomCode, playerId, isHost: _isHost }: UseBoa
       channelRef.current = null;
       setIsReady(false);
     };
-  }, [roomCode, playerId]);
+  }, [roomCode, playerId, isHost, game]);
 
   const broadcastState = useCallback((state: unknown) => {
+    if (!isHost) return;
+    saveBoardState(roomCode, game, state);
     channelRef.current?.send({
       type: 'broadcast',
       event: 'board_state',
       payload: { state, senderId: playerId },
     });
-  }, [playerId]);
+  }, [playerId, roomCode, game, isHost]);
 
   const sendMove = useCallback((move: unknown) => {
     channelRef.current?.send({
@@ -88,12 +102,13 @@ export function useBoardGameSync({ roomCode, playerId, isHost: _isHost }: UseBoa
   }, []);
 
   const sendForceEnd = useCallback(() => {
+    clearBoardState(roomCode, game);
     channelRef.current?.send({
       type: 'broadcast',
       event: 'board_force_end',
       payload: {},
     });
-  }, []);
+  }, [roomCode, game]);
 
   return { isReady, broadcastState, sendMove, receivedState, receivedMove, clearMove, sendForceEnd, forceEnded };
 }

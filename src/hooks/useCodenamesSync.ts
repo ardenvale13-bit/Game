@@ -1,7 +1,8 @@
 // Codenames Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import useCodenamesStore from '../games/codenames/codenamesStore';
 import type { CodenamesPhase, CodenamesPlayer } from '../games/codenames/codenamesStore';
@@ -24,11 +25,8 @@ export function useCodenamesSync({ roomCode, playerId, isHost, onForceEnd }: Use
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:codenames:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:codenames:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('codenames', event, payload, recipient, store.getState()) : payload);
 
     if (!isHost) {
       // === NON-HOST LISTENERS ===

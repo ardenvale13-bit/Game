@@ -27,7 +27,7 @@ export default function WYRResults() {
       </div>
 
       {/* Results title */}
-      <div className="wyr-results-title">Results!</div>
+      <div className="wyr-results-title">{latestResult.majorityOption === null ? 'Tie — no majority points' : 'Results!'}</div>
 
       {/* Split display */}
       <div className="wyr-results-split">

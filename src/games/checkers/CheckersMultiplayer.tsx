@@ -5,94 +5,11 @@ import { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import useLobbyStore from '../../store/lobbyStore';
 import { useBoardGameSync } from '../../hooks/useBoardGameSync';
+import { restoreBoardState } from '../../lib/boardSession';
 import './checkers.css';
 
-const SIZE = 8;
-
-type Piece = { player: 1 | 2; king: boolean } | null;
-type Board = Piece[][];
-type Pos = [number, number];
-
-function createBoard(): Board {
-  const b: Board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
-  for (let r = 0; r < 3; r++)
-    for (let c = 0; c < SIZE; c++)
-      if ((r + c) % 2 === 1) b[r][c] = { player: 2, king: false };
-  for (let r = 5; r < 8; r++)
-    for (let c = 0; c < SIZE; c++)
-      if ((r + c) % 2 === 1) b[r][c] = { player: 1, king: false };
-  return b;
-}
-
-function cloneBoard(b: Board): Board {
-  return b.map(row => row.map(cell => cell ? { ...cell } : null));
-}
-
-function getValidMoves(board: Board, player: 1 | 2) {
-  const moves: { from: Pos; to: Pos; captures: Pos[] }[] = [];
-  const jumps: typeof moves = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const p = board[r][c];
-      if (!p || p.player !== player) continue;
-      const dirs = p.king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : player === 1 ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]];
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr, nc = c + dc;
-        if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
-        if (!board[nr][nc]) {
-          moves.push({ from: [r, c], to: [nr, nc], captures: [] });
-        } else if (board[nr][nc]?.player !== player) {
-          const jr = nr + dr, jc = nc + dc;
-          if (jr >= 0 && jr < SIZE && jc >= 0 && jc < SIZE && !board[jr][jc])
-            jumps.push({ from: [r, c], to: [jr, jc], captures: [[nr, nc]] });
-        }
-      }
-    }
-  }
-  return jumps.length > 0 ? jumps : moves;
-}
-
-function getMultiJumps(board: Board, pos: Pos, player: 1 | 2, isKing: boolean) {
-  const results: { to: Pos; captures: Pos[] }[] = [];
-  function dfs(r: number, c: number, b: Board, captured: Pos[], king: boolean) {
-    let found = false;
-    const currentDirs = king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : player === 1 ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]];
-    for (const [dr, dc] of currentDirs) {
-      const mr = r + dr, mc = c + dc;
-      if (mr < 0 || mr >= SIZE || mc < 0 || mc >= SIZE) continue;
-      if (b[mr][mc]?.player === player || b[mr][mc] === null) continue;
-      if (captured.some(([cr, cc]) => cr === mr && cc === mc)) continue;
-      const jr = mr + dr, jc = mc + dc;
-      if (jr < 0 || jr >= SIZE || jc < 0 || jc >= SIZE) continue;
-      if (b[jr][jc] !== null && !(jr === pos[0] && jc === pos[1])) continue;
-      found = true;
-      const nb = cloneBoard(b);
-      nb[mr][mc] = null;
-      const becameKing = king || (player === 1 && jr === 0) || (player === 2 && jr === 7);
-      dfs(jr, jc, nb, [...captured, [mr, mc]], becameKing);
-    }
-    if (!found && captured.length > 0) results.push({ to: [r, c], captures: [...captured] });
-  }
-  dfs(pos[0], pos[1], board, [], isKing);
-  return results;
-}
-
-function applyMove(board: Board, from: Pos, to: Pos, captures: Pos[]): Board {
-  const b = cloneBoard(board);
-  const piece = b[from[0]][from[1]]!;
-  b[from[0]][from[1]] = null;
-  for (const [cr, cc] of captures) b[cr][cc] = null;
-  if (piece.player === 1 && to[0] === 0) piece.king = true;
-  if (piece.player === 2 && to[0] === 7) piece.king = true;
-  b[to[0]][to[1]] = piece;
-  return b;
-}
-
-function countPieces(board: Board, player: 1 | 2) {
-  let n = 0;
-  for (const row of board) for (const c of row) if (c?.player === player) n++;
-  return n;
-}
+import { SIZE, createBoard, getValidMoves, getMultiJumps, applyMove, countPieces, resolveCheckersMove } from './checkersLogic';
+import type { Board, Pos } from './checkersLogic';
 
 interface GameState {
   board: Board;
@@ -107,14 +24,15 @@ export default function CheckersMultiplayer() {
   const hostPlayer = checkHost();
 
   const sync = useBoardGameSync({
+    game: 'checkers',
     roomCode: roomCode || '',
     playerId: currentPlayerId || '',
     isHost: hostPlayer,
   });
 
-  const [gameState, setGameState] = useState<GameState>({
+  const [gameState, setGameState] = useState<GameState>(() => restoreBoardState(roomCode || '', 'checkers', {
     board: createBoard(), turn: 1, scores: { p1: 0, p2: 0 },
-  });
+  }));
   const [selected, setSelected] = useState<Pos | null>(null);
   const [validTargets, setValidTargets] = useState<{ to: Pos; captures: Pos[] }[]>([]);
 
@@ -158,7 +76,7 @@ export default function CheckersMultiplayer() {
   }, [gameState, sync]);
 
   const handleCellClick = useCallback((r: number, c: number) => {
-    if (gameOver || !isMyTurn) return;
+    if (!sync.isReady || gameOver || !isMyTurn) return;
     const piece = gameState.board[r][c];
 
     if (piece && piece.player === myPlayer) {
@@ -200,9 +118,10 @@ export default function CheckersMultiplayer() {
   useEffect(() => {
     if (!hostPlayer || !sync.receivedMove) return;
     const move = sync.receivedMove as { from: Pos; to: Pos; captures: Pos[] };
-    if (gameState.turn === 2) processMove(move.from, move.to, move.captures);
+    const legal = gameState.turn === 2 && !gameOver ? resolveCheckersMove(gameState.board, 2, move) : null;
+    if (legal) processMove(legal.from, legal.to, legal.captures);
     sync.clearMove();
-  }, [sync.receivedMove, hostPlayer, gameState.turn, processMove, sync]);
+  }, [sync.receivedMove, hostPlayer, gameState.turn, gameState.board, gameOver, processMove, sync]);
 
   // Guest receives state from host
   useEffect(() => {

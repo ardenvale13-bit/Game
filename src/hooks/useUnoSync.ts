@@ -1,7 +1,8 @@
 // Uno - Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import useUnoStore from '../games/uno/unoStore';
 import type { UnoPhase } from '../games/uno/unoStore';
@@ -28,11 +29,8 @@ export function useUnoSync({
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:uno:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:uno:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('uno', event, payload, recipient, store.getState()) : payload);
 
     if (!isHost) {
       // --- NON-HOST LISTENERS ---

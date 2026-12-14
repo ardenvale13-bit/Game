@@ -1,7 +1,8 @@
 // Hangman Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import useHangmanStore from '../games/hangman/hangmanStore';
 import type { HangmanPhase } from '../games/hangman/hangmanStore';
@@ -23,11 +24,8 @@ export function useHangmanSync({ roomCode, playerId, isHost, onForceEnd }: UseHa
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:hangman:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:hangman:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('hangman', event, payload, recipient, store.getState()) : payload);
 
     if (!isHost) {
       // --- NON-HOST: Listen for game state from host ---
@@ -71,6 +69,7 @@ export function useHangmanSync({ roomCode, playerId, isHost, onForceEnd }: UseHa
       // Guess result from host (letter was processed by host)
       channel.on('broadcast', { event: 'hm_guess_result' }, ({ payload }) => {
         if (!payload) return;
+        if (typeof payload.secretWord === 'string') store.setState({ secretWord: payload.secretWord });
         const { guessedLetters, wrongGuesses, scores, phase, winner } = payload as {
           guessedLetters: string[];
           wrongGuesses: number;
@@ -96,6 +95,7 @@ export function useHangmanSync({ roomCode, playerId, isHost, onForceEnd }: UseHa
       // Round result (won or lost)
       channel.on('broadcast', { event: 'hm_round_result' }, ({ payload }) => {
         if (!payload) return;
+        if (typeof payload.secretWord === 'string') store.setState({ secretWord: payload.secretWord });
         const { phase, winner, scores } = payload as {
           phase: HangmanPhase;
           winner: string;

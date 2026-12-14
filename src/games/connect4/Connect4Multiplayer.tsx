@@ -3,6 +3,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import useLobbyStore from '../../store/lobbyStore';
 import { useBoardGameSync } from '../../hooks/useBoardGameSync';
+import { restoreBoardState } from '../../lib/boardSession';
 import './connect4.css';
 
 const ROWS = 6;
@@ -63,16 +64,17 @@ export default function Connect4Multiplayer() {
   const hostPlayer = checkHost();
 
   const sync = useBoardGameSync({
+    game: 'connect4',
     roomCode: roomCode || '',
     playerId: currentPlayerId || '',
     isHost: hostPlayer,
   });
 
-  const [gameState, setGameState] = useState<GameState>({
+  const [gameState, setGameState] = useState<GameState>(() => restoreBoardState(roomCode || '', 'connect4', {
     board: createBoard(),
     turn: 1,
     scores: { p1: 0, p2: 0, draws: 0 },
-  });
+  }));
 
   const myPlayer: 1 | 2 = hostPlayer ? 1 : 2;
   const isMyTurn = gameState.turn === myPlayer;
@@ -106,7 +108,7 @@ export default function Connect4Multiplayer() {
   }, [gameState, gameOver, sync]);
 
   const handleClick = useCallback((col: number) => {
-    if (!isMyTurn || gameOver || gameState.board[0][col] !== 0) return;
+    if (!sync.isReady || !isMyTurn || gameOver || gameState.board[0][col] !== 0) return;
     if (hostPlayer) {
       makeMove(col);
     } else {

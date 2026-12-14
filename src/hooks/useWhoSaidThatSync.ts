@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import useWhoSaidThatStore from '../games/who-said-that/whoSaidThatStore';
 import type {
   WSTAnswer,
@@ -40,9 +41,8 @@ export function useWhoSaidThatSync({
     if (!roomCode || !playerId) return;
 
     setIsReady(false);
-    const channel = supabase.channel(`game:who-said-that:${roomCode}`, {
-      config: { broadcast: { self: false } },
-    });
+    const channel = privateGameChannel(`game:who-said-that:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('who-said-that', event, payload, recipient, store.getState()) : payload);
 
     channel.on('broadcast', { event: 'wst_force_end' }, () => onForceEnd?.());
 

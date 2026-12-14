@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import useLobbyStore from '../../store/lobbyStore';
 import { useBoardGameSync } from '../../hooks/useBoardGameSync';
+import { restoreBoardState } from '../../lib/boardSession';
 import './tictactoe.css';
 
 type Cell = 'X' | 'O' | null;
@@ -38,16 +39,17 @@ export default function TicTacToeMultiplayer() {
   const hostPlayer = checkHost();
 
   const sync = useBoardGameSync({
+    game: 'tictactoe',
     roomCode: roomCode || '',
     playerId: currentPlayerId || '',
     isHost: hostPlayer,
   });
 
-  const [gameState, setGameState] = useState<GameState>({
+  const [gameState, setGameState] = useState<GameState>(() => restoreBoardState(roomCode || '', 'tictactoe', {
     board: Array(9).fill(null),
     turnIndex: 0,
     scores: { x: 0, o: 0, draws: 0 },
-  });
+  }));
 
   const myTurnIndex = hostPlayer ? 0 : 1;
   const isMyTurn = gameState.turnIndex === myTurnIndex;
@@ -90,7 +92,7 @@ export default function TicTacToeMultiplayer() {
 
   // Client click: if it's my turn, send move to host (or if host, process directly)
   const handleClick = useCallback((index: number) => {
-    if (!isMyTurn || gameOver || gameState.board[index] !== null) return;
+    if (!sync.isReady || !isMyTurn || gameOver || gameState.board[index] !== null) return;
     if (hostPlayer) {
       makeMove(index);
     } else {

@@ -1,105 +1,33 @@
-// Guess Betrayal - Answering Phase Component
 import { useState } from 'react';
 import useGuessBetrayalStore from '../guessBetrayalStore';
 
-interface GBAnsweringProps {
-  onSubmitAnswer: (answer: string) => void;
-  onLeave?: () => void;
-}
-
-export default function GBAnswering({ onSubmitAnswer, onLeave }: GBAnsweringProps) {
-  const {
-    players,
-    currentPlayerId,
-    currentRound,
-    maxRounds,
-    currentQuestion,
-    timeRemaining,
-  } = useGuessBetrayalStore();
-
+interface Props { onSubmitAnswer: (answer: string) => void; onReroll: () => void; busy: boolean }
+export default function GBAnswering({ onSubmitAnswer, onReroll, busy }: Props) {
+  const s = useGuessBetrayalStore();
   const [answer, setAnswer] = useState('');
-  const currentPlayer = players.find(p => p.id === currentPlayerId);
-  const hasAnswered = currentPlayer?.hasAnswered ?? false;
-  const answeredCount = players.filter(p => p.hasAnswered).length;
-
-  const handleSubmit = () => {
-    if (!answer.trim() || hasAnswered) return;
-    onSubmitAnswer(answer.trim());
-    setAnswer('');
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
-    }
-  };
-
-  return (
-    <div className="gb-layout">
-      {/* Header */}
-      <div className="gb-header">
-        <div className="gb-round">Round {currentRound} / {maxRounds}</div>
-        <div className="gb-timer" style={{ color: timeRemaining <= 10 ? 'var(--accent-secondary)' : 'var(--text-primary)' }}>
-          {timeRemaining}s
-        </div>
-        <div className="gb-status">
-          {answeredCount} / {players.length} answered
-        </div>
-      </div>
-
-      {/* Question Card */}
-      <div className="gb-question-container">
-        <div className="gb-question-card">
-          <div className="gb-question-label">Question</div>
-          <div className="gb-question-text">{currentQuestion}</div>
-        </div>
-      </div>
-
-      {/* Answer Input or Waiting */}
-      {hasAnswered ? (
-        <div className="gb-submitted-waiting">
-          <div className="gb-waiting-icon">✓</div>
-          <h3>Answer Submitted!</h3>
-          <p>Waiting for other players...</p>
-          <div className="gb-waiting-progress">
-            {answeredCount} / {players.length} players ready
-          </div>
-        </div>
-      ) : (
-        <div className="gb-answer-section">
-          <div className="gb-answer-prompt">Type your answer — be yourself, or betray them all.</div>
-          <textarea
-            className="gb-answer-input"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value.slice(0, 200))}
-            onKeyDown={handleKeyDown}
-            placeholder="Your answer..."
-            maxLength={200}
-            autoFocus
-            disabled={hasAnswered}
-          />
-          <div className="gb-answer-footer">
-            <span className="gb-char-count">{answer.length}/200</span>
-            <button
-              className="btn btn-primary"
-              onClick={handleSubmit}
-              disabled={!answer.trim() || hasAnswered}
-            >
-              Submit Answer
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Leave button */}
-      {onLeave && (
-        <div className="gb-leave-container">
-          <button className="btn btn-ghost btn-small" onClick={onLeave} style={{ opacity: 0.7 }}>
-            ← Return to Lobby
-          </button>
-        </div>
-      )}
+  const self = s.players.find(p => p.id === s.currentPlayerId);
+  const spotlight = s.players.find(p => p.id === s.spotlightId);
+  const isSpotlight = s.currentPlayerId === s.spotlightId;
+  const submit = () => { if (answer.trim() && !self?.hasAnswered && !busy) onSubmitAnswer(answer.trim()); };
+  return <div className="gb-layout">
+    <div className="gb-header">
+      <div className="gb-round">Round {s.currentRound} / {s.maxRounds}</div>
+      <div className="gb-timer">{s.timeRemaining}s</div>
+      <div className="gb-status">{s.players.filter(p => p.hasAnswered).length} / {s.players.length} answered</div>
     </div>
-  );
+    <div className="gb-question-container"><div className="gb-question-card">
+      <div className="gb-question-label">Spotlight: {spotlight?.name}</div>
+      <div className="gb-question-text">{s.currentQuestion}</div>
+    </div></div>
+    <p className="gb-answer-prompt">{isSpotlight ? 'You are in the spotlight! Answer truthfully and secretly.' : `Pretend to be ${spotlight?.name}. Write a convincing fake answer in their voice.`}</p>
+    {isSpotlight && <button className="btn btn-secondary" disabled={!s.canReroll || busy} onClick={onReroll}>Reroll prompt (once, before any submissions)</button>}
+    {self?.hasAnswered ? <div className="gb-submitted-waiting"><h3>Answer submitted!</h3><p>{s.ownAnswer}</p><p>Waiting for the others…</p></div> :
+      <div className="gb-answer-section">
+        <textarea className="gb-answer-input" aria-label={isSpotlight ? 'Your truthful answer' : 'Your fake answer'} value={answer} maxLength={200} disabled={busy} autoFocus
+          onChange={e => setAnswer(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={isSpotlight ? 'My real answer…' : `As ${spotlight?.name}, I would say…`} />
+        <div className="gb-answer-footer"><span className="gb-char-count">{answer.length}/200</span>
+          <button className="btn btn-primary" disabled={busy || !answer.trim()} onClick={submit}>Submit {isSpotlight ? 'Truth' : 'Bluff'}</button>
+        </div>
+      </div>}
+  </div>;
 }

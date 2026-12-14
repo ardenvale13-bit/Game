@@ -1,7 +1,8 @@
 // Pictionary Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useGameStore } from '../store/gameStore';
 import type { DrawCommand, ChatMessage, GamePhase } from '../store/gameStore';
@@ -24,11 +25,8 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:pictionary:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:pictionary:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('pictionary', event, payload, recipient, store.getState()) : payload);
 
     // --- FORCE END EVENT (all clients listen) ---
     channel.on('broadcast', { event: 'pict_force_end' }, () => {

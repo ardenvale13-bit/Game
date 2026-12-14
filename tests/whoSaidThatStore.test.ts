@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import useWhoSaidThatStore, { makeAnswerId } from '../src/games/who-said-that/whoSaidThatStore';
+import useWhoSaidThatStore from '../src/games/who-said-that/whoSaidThatStore';
+
+const answerIdFor = (playerId: string) => {
+  return useWhoSaidThatStore.getState().players.find(player => player.id === playerId)!.ownAnswerId!;
+};
 
 const players = [
   { id: 'arden', name: 'Arden', avatarId: 'one', avatarFilename: 'one.png', isHost: true },
@@ -24,18 +28,19 @@ test('starts a private-answer round and creates one anonymous card per answer', 
 
   assert.equal(state.phase, 'guessing');
   assert.equal(state.answers.length, 3);
+  assert.ok(state.answers.every(answer => !players.some(player => answer.id.includes(player.id))));
   assert.deepEqual(
     new Set(state.answers.map(answer => answer.id)),
-    new Set(players.map(player => makeAnswerId(player.id, 1))),
+    new Set(players.map(player => answerIdFor(player.id))),
   );
-  assert.ok(state.players.every(player => player.ownAnswerId === makeAnswerId(player.id, 1)));
+  assert.ok(state.players.every(player => player.ownAnswerId === answerIdFor(player.id)));
 });
 
 test('rejects incomplete guesses and assigning the same person twice', () => {
   startThreePlayerRound();
   const store = useWhoSaidThatStore.getState();
-  const beeAnswer = makeAnswerId('bee', 1);
-  const paulaAnswer = makeAnswerId('paula', 1);
+  const beeAnswer = answerIdFor('bee');
+  const paulaAnswer = answerIdFor('paula');
 
   assert.equal(store.submitGuesses('arden', { [beeAnswer]: 'bee' }), false);
   assert.equal(store.submitGuesses('arden', {
@@ -48,9 +53,9 @@ test('rejects incomplete guesses and assigning the same person twice', () => {
 test('awards two points per correct author and one point when an answer fools someone', () => {
   startThreePlayerRound();
   const store = useWhoSaidThatStore.getState();
-  const ardenAnswer = makeAnswerId('arden', 1);
-  const beeAnswer = makeAnswerId('bee', 1);
-  const paulaAnswer = makeAnswerId('paula', 1);
+  const ardenAnswer = answerIdFor('arden');
+  const beeAnswer = answerIdFor('bee');
+  const paulaAnswer = answerIdFor('paula');
 
   assert.equal(store.submitGuesses('arden', {
     [beeAnswer]: 'bee',

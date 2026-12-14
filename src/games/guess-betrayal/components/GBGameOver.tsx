@@ -7,7 +7,7 @@ interface GBGameOverProps {
 }
 
 export default function GBGameOver({ onPlayAgain, onLeave }: GBGameOverProps) {
-  const { getLeaderboard, maxRounds } = useGuessBetrayalStore();
+  const { getLeaderboard, currentRound, maxRounds } = useGuessBetrayalStore();
 
   const leaderboard = getLeaderboard();
   const winner = leaderboard[0];
@@ -35,7 +35,7 @@ export default function GBGameOver({ onPlayAgain, onLeave }: GBGameOverProps) {
             <div className="gb-winner-name">{winner.name}</div>
             <div className="gb-winner-score">{winner.score} points</div>
             <div className="gb-winner-subtitle">
-              {maxRounds} rounds of betrayal
+              {currentRound} of {maxRounds} scheduled rounds
             </div>
           </div>
         )}

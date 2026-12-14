@@ -146,6 +146,10 @@ const useMemeStore = create<MemeState & MemeActions>((set, get) => ({
   },
 
   castVote: (voterId, targetPlayerId) => {
+    const state = get();
+    const voter = state.players.find(p => p.id === voterId);
+    const target = state.players.find(p => p.id === targetPlayerId);
+    if (state.phase !== 'voting' || !voter || voter.votedForPlayerId !== null || voterId === targetPlayerId || !target?.caption?.trim()) return;
     set((state) => ({
       players: state.players.map(p =>
         p.id === voterId ? { ...p, votedForPlayerId: targetPlayerId } : p
@@ -190,6 +194,7 @@ const useMemeStore = create<MemeState & MemeActions>((set, get) => ({
 
   revealResults: () => {
     const state = get();
+    if (state.phase !== 'voting') return;
 
     // Build votes map: targetPlayerId -> voterIds[]
     const votes: Record<string, string[]> = {};

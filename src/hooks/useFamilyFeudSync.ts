@@ -1,7 +1,8 @@
 // fAImily Feud - Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import useFamilyFeudStore from '../games/family-feud/familyFeudStore';
 import type { FFTeam, FFPhase } from '../games/family-feud/familyFeudStore';
@@ -23,11 +24,8 @@ export function useFamilyFeudSync({ roomCode, playerId, isHost, onForceEnd }: Us
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:familyfeud:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:familyfeud:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('familyfeud', event, payload, recipient, store.getState()) : payload);
 
     if (!isHost) {
       // --- NON-HOST LISTENERS ---

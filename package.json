@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "npm run test:uno && npm run test:lobby && npm run test:randomization && npm run test:who-said-that",
+    "test": "npm run test:uno && npm run test:lobby && npm run test:randomization && npm run test:who-said-that && npm run test:guess-betrayal && npm run test:game-fixes",
     "test:uno": "esbuild tests/unoStore.test.ts --bundle --platform=node --format=esm --outfile=dist/unoStore.test.mjs && node --test dist/unoStore.test.mjs",
     "test:lobby": "esbuild tests/lobbyStore.test.ts --bundle --platform=node --format=esm --outfile=dist/lobbyStore.test.mjs && node --test dist/lobbyStore.test.mjs",
     "test:randomization": "esbuild tests/randomization.test.ts --bundle --platform=node --format=esm --outfile=dist/randomization.test.mjs && node --test dist/randomization.test.mjs",
     "test:who-said-that": "esbuild tests/whoSaidThatStore.test.ts --bundle --platform=node --format=esm --outfile=dist/whoSaidThatStore.test.mjs && node --test dist/whoSaidThatStore.test.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:guess-betrayal": "esbuild tests/guessBetrayal.test.ts --bundle --packages=external --jsx=automatic --platform=node --format=esm --outfile=dist/guessBetrayal.test.mjs && node --test dist/guessBetrayal.test.mjs",
+    "typecheck:guess-betrayal": "tsc --noEmit --strict --target ES2023 --module ESNext --moduleResolution bundler --types node --skipLibCheck api/guess-betrayal.ts server/guessBetrayal.ts server/guessBetrayalService.ts",
+    "test:game-fixes": "esbuild tests/gameFixes.test.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/gameFixes.test.mjs && node --test dist/gameFixes.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.95.3",

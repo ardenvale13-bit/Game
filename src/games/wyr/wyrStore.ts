@@ -20,7 +20,7 @@ export interface WYRRoundResult {
   prompt: WYRPrompt;
   votesA: string[];
   votesB: string[];
-  majorityOption: 'A' | 'B';
+  majorityOption: 'A' | 'B' | null;
 }
 
 interface WYRState {
@@ -110,6 +110,8 @@ const useWYRStore = create<WYRState & WYRActions>((set, get) => ({
   },
 
   castVote: (voterId, option) => {
+    const state = get();
+    if (state.phase !== 'voting' || !['A', 'B'].includes(option) || !state.players.some(p => p.id === voterId && p.vote === null)) return;
     set((state) => ({
       players: state.players.map(p =>
         p.id === voterId ? { ...p, vote: option } : p
@@ -124,7 +126,7 @@ const useWYRStore = create<WYRState & WYRActions>((set, get) => ({
 
   revealResults: () => {
     const state = get();
-    if (!state.currentPrompt) return;
+    if (!state.currentPrompt || state.phase !== 'voting') return;
 
     // Tally votes
     const votesA: string[] = [];
@@ -136,7 +138,7 @@ const useWYRStore = create<WYRState & WYRActions>((set, get) => ({
     });
 
     // Determine majority
-    const majorityOption = votesA.length > votesB.length ? 'A' : votesB.length > votesA.length ? 'B' : (votesA.length > 0 ? 'A' : 'B');
+    const majorityOption = votesA.length > votesB.length ? 'A' : votesB.length > votesA.length ? 'B' : null;
 
     // Update scores (+1 for being in majority)
     const players = state.players.map(p => {

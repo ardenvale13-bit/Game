@@ -150,7 +150,7 @@ const useLobbyStore = create<LobbyState & LobbyActions>()(persist((set, get) => 
     if (state.selectedGame === 'checkers') return state.players.length === 2;
     if (state.selectedGame === 'chess') return state.players.length === 2;
 
-    if (state.selectedGame === 'guess-betrayal') return state.players.length >= 4;
+    if (state.selectedGame === 'guess-betrayal') return state.players.length >= 3;
     if (state.selectedGame === 'who-said-that') return state.players.length >= 3;
     if (state.selectedGame === 'meme') return state.players.length >= 3;
     return state.players.length >= 2;

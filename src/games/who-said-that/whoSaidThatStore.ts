@@ -77,8 +77,7 @@ const initialState: WSTState = {
   timeRemaining: 0,
 };
 
-export const makeAnswerId = (playerId: string, round: number) =>
-  `wst-${round}-${playerId}`;
+export const makeAnswerId = () => crypto.randomUUID();
 
 const useWhoSaidThatStore = create<WSTState & WSTActions>((set, get) => ({
   ...initialState,
@@ -164,7 +163,7 @@ const useWhoSaidThatStore = create<WSTState & WSTActions>((set, get) => ({
     if (completedPlayers.length < 2) return;
 
     const answers = shuffleArray(completedPlayers.map(player => ({
-      id: makeAnswerId(player.id, state.currentRound),
+      id: makeAnswerId(),
       text: player.answer,
       authorId: player.id,
       fooledCount: 0,
@@ -177,7 +176,7 @@ const useWhoSaidThatStore = create<WSTState & WSTActions>((set, get) => ({
       players: state.players.map(player => ({
         ...player,
         hasAnswered: Boolean(player.answer),
-        ownAnswerId: player.answer ? makeAnswerId(player.id, state.currentRound) : null,
+        ownAnswerId: answers.find(answer => answer.authorId === player.id)?.id ?? null,
         guesses: {},
         hasGuessed: !player.answer,
       })),

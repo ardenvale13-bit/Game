@@ -755,7 +755,6 @@ const useFamilyFeudStore = create<FFGameState & FFActions>((set, get) => ({
     return {
       roomCode: state.roomCode,
       players: state.players,
-      currentPlayerId: state.currentPlayerId,
       pinkTeamName: state.pinkTeamName,
       purpleTeamName: state.purpleTeamName,
       pinkScore: state.pinkScore,
@@ -790,7 +789,7 @@ const useFamilyFeudStore = create<FFGameState & FFActions>((set, get) => ({
     };
   },
 
-  setFullState: (state) => set(state),
+  setFullState: (state) => set({ ...state, currentPlayerId: get().currentPlayerId }),
 
   // --- Reset ---
   resetGame: () =>

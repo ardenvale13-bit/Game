@@ -1,7 +1,8 @@
 // Cards Against Humanity Multiplayer Sync via Supabase Realtime
 // Host-authoritative: host runs game logic, broadcasts state to all clients
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { privateGameChannel } from '../lib/privateGameChannel';
+import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import useCAHStore from '../games/cah/cahStore';
 import type { CAHPhase, CAHSubmission } from '../games/cah/cahStore';
@@ -27,11 +28,8 @@ export function useCAHSync({ roomCode, playerId, isHost, onForceEnd }: UseCAHSyn
 
     setIsReady(false);
 
-    const channel = supabase.channel(`game:cah:${roomCode}`, {
-      config: {
-        broadcast: { self: false },
-      },
-    });
+    const channel = privateGameChannel(`game:cah:${roomCode}`, playerId, isHost, (event, payload, recipient) =>
+      isHost ? projectGamePayload('cah', event, payload, recipient, store.getState()) : payload);
 
     if (!isHost) {
       // --- NON-HOST: Listen for game state from host ---
