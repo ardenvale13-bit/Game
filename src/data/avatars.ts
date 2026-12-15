@@ -10,10 +10,16 @@ export interface Avatar {
 
 export const avatars: Avatar[] = [
   // === CATS ===
+  { id: 'stabbycarto', filename: 'stabbycarto-icon.png', name: 'Stabby Carto', category: 'cats' },
   { id: 'stabbycatto', filename: 'stabbycatto-icon.png', name: 'Stabby Catto', category: 'cats' },
   { id: 'zibb', filename: 'zibb_icon.png', name: 'Zibb', category: 'cats' },
 
   // === ANIMALS ===
+  { id: 'birbyu', filename: 'birbyu-icon.png', name: 'Birbyu', category: 'animals' },
+  { id: 'blep_dragon', filename: 'blep-dragon-icon.png', name: 'Blep Dragon', category: 'animals' },
+  { id: 'dragoon', filename: 'dragoon-icon.png', name: 'Dragoon', category: 'animals' },
+  { id: 'fu_finger_coon', filename: 'fu-finger-coon-icon.png', name: 'FU Finger Coon', category: 'animals' },
+  { id: 'thrill_possum', filename: 'thrill-possum-icon.png', name: 'Thrill Possum', category: 'animals' },
   { id: 'axolotyl', filename: 'axolotyl_icon.png', name: 'Axolotl', category: 'animals' },
   { id: 'chimkin', filename: 'chimkin_icon.png', name: 'Chimkin', category: 'animals' },
   { id: 'corvi1', filename: 'corvi1_icon.png', name: 'Corvi', category: 'animals' },
@@ -39,6 +45,8 @@ export const avatars: Avatar[] = [
   { id: 'evil_gg', filename: 'evil-gg-icon.png', name: 'Evil GG', category: 'gg-crew' },
 
   // === MISC ===
+  { id: 'hebwid', filename: 'hebwid-icon.png', name: 'Hebwid', category: 'misc' },
+  { id: 'riven_spoop', filename: 'riven-spoop-icon.png', name: 'Riven Spoop', category: 'misc' },
   { id: 'stacy', filename: 'stacy-icon.png', name: 'Stacy', category: 'misc' },
   { id: 'stacoi', filename: 'stacoi-icon.png', name: 'Stacoi', category: 'misc' },
   { id: 'serens', filename: 'serens-icon.png', name: 'Serens', category: 'misc' },
