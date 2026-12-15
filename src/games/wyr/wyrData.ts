@@ -183,6 +183,17 @@ export const wyrPrompts: WYRPrompt[] = [
   { optionA: "let a sporchlet moderate backstage banter", optionB: "let Glubby control server announcements" },
   { optionA: "have your companion narrate your life publicly", optionB: "have your sporchlet review every decision afterward" },
   { optionA: "know exactly what everyone thinks of you", optionB: "never again know whether they’re joking" },
+
+  { optionA: "have a laugh track play every time you undress", optionB: "hear a single person clap every time you finish eating" },
+  { optionA: "have to introduce yourself with a little spin", optionB: "have to leave every room at a full sprint" },
+  { optionA: "get a receipt listing every lie you told that day", optionB: "get a weekly invoice for everyone's wasted time" },
+  { optionA: "have your stomach growl in your mum's voice", optionB: "sneeze the name of the last person you stalked online" },
+  { optionA: "have a seagull steal the best bite of every meal", optionB: "have a stranger lean in and whisper “good choice” after every bite" },
+  { optionA: "let Glubby write your dating bio", optionB: "let a sporchlet reply to your matches" },
+  { optionA: "have every chair you sit on sigh", optionB: "have every mirror take a second look" },
+  { optionA: "be able to talk to animals but only about work", optionB: "speak every language but only while crying" },
+  { optionA: "have your voice notes play over supermarket speakers", optionB: "have your shopping list read out in a seductive voice on Discord" },
+  { optionA: "have to say “and that's showbiz” after every apology", optionB: "have to wink whenever you give someone bad news" },
 ];
 
 // Get N random unique prompts

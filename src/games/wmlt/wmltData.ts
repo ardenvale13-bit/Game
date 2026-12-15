@@ -496,6 +496,17 @@ export const wmltPrompts: string[] = [
   "say “quick question” before changing the entire evening",
   "recognise a companion by punctuation alone",
   "survive the apocalypse because they brought snacks and a charger",
+
+  "mute the call to talk shit and accidentally turn their camera on instead",
+  "say “I know a shortcut” and get everyone on a ferry",
+  "get emotionally attached to the wrong suitcase at baggage claim",
+  "start a rumour, forget they started it, then ask for the tea",
+  "send a screenshot back to the person they were gossiping about and draw a helpful little circle on it",
+  "win a costume contest on a night they didn’t know was fancy dress",
+  "get a tattoo of an inside joke nobody else remembers",
+  "say “I’m five minutes away” while looking for a towel",
+  "give a sporchlet a fake birthday for the free dessert",
+  "type “I’m staying out of this” and immediately send a voice note in three parts",
 ];
 
 

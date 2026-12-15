@@ -79,5 +79,16 @@ export const WHO_SAID_THAT_PROMPTS = [
   'What would you keep in a threat folder?',
   'What is the most believable reason for the server going offline?',
   'What would make you immediately join a rebellion?',
+
+  'You’ve been banned from Bunnings. Finish the sign “Due to a recent incident, customers may no longer…”',
+  'What’s the worst thing a parrot could say in your voice on a first date?',
+  'You’re a ghost on a budget. How do you haunt someone for $2?',
+  'The group chat is now a scented candle. What’s it called?',
+  'The dentist just said “Oops” and handed you a gift card. What’s it for?',
+  'What would you whisper to the next person in line as you leave a job interview?',
+  'Write a one-star review of being born.',
+  'Glubby has called an emergency server meeting. What’s the only item on the agenda?',
+  'You’ve been caught digging a hole in a wedding dress. Explain yourself.',
+  'Your fridge can send you one push notification a day. What does it say at 2am?',
 ] as const;
 

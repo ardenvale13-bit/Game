@@ -35,6 +35,8 @@ export const CATEGORY_INFO: Record<Exclude<QuestionCategory, 'blend'>, CategoryI
 };
 
 export const personalQuestions: string[] = [
+  "What’s the most embarrassing thing you’ve done to avoid a second trip carrying groceries?",
+  "What’s something you still have to say out loud to spell correctly?",
   "What's your comfort movie — the one you've seen way too many times?",
   "What's the last thing you Googled that you'd be embarrassed about?",
   "What's your go-to order at McDonald's?",
@@ -288,6 +290,8 @@ export const personalQuestions: string[] = [
 ];
 
 export const wouldYouQuestions: string[] = [
+  "What’s the smallest bribe you’d accept to let the group pick your next haircut?",
+  "Have you ever pretended to be asleep to get out of something? What was it?",
   "Have you ever pretended to be on a phone call to avoid someone?",
   "Would you shave your head for $10,000?",
   "Have you ever lied on a resume?",
@@ -541,6 +545,8 @@ export const wouldYouQuestions: string[] = [
 ];
 
 export const hotTakesQuestions: string[] = [
+  "Which food do you think people only pretend to enjoy?",
+  "What’s the pettiest thing you think should cost someone their driving licence?",
   "Pineapple on pizza — yes or no?",
   "What's the most overrated movie of all time?",
   "Is a hot dog a sandwich?",
@@ -794,6 +800,8 @@ export const hotTakesQuestions: string[] = [
 ];
 
 export const hypotheticalQuestions: string[] = [
+  "If someone had to impersonate you on a call, what noise would they need to practise?",
+  "If you got famous tomorrow, which old photo would you scramble to delete?",
   "If you could only eat one meal for the rest of your life, what would it be?",
   "If you had to delete one app from your phone forever, which one?",
   "If you could live in any fictional world, where would you go?",
@@ -1047,6 +1055,8 @@ export const hypotheticalQuestions: string[] = [
 ];
 
 export const communityQuestions: string[] = [
+  "What phrase would your companion put on a bingo card about you?",
+  "If you had to explain one of your Discord nicknames to your nan, which would be the hardest?",
   "What's the most unhinged thing you've ever said to your AI at 3am?",
   "Which AI model do you trust the most with your actual problems?",
   "What's the longest conversation you've had with an AI in one sitting?",
