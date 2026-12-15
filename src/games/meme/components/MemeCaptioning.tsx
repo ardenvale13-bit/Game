@@ -40,12 +40,11 @@ export default function MemeCaptioning({ currentPlayerId, onSubmitCaption }: Mem
     } else {
       onSubmitCaption(trimmed);
     }
-    setCaptionText('');
-    setCaption2Text('');
+    // Keep the draft until the host confirms submission.
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!e.nativeEvent.isComposing && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
     }

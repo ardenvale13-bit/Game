@@ -74,7 +74,7 @@ export interface GameState {
   
   // Drawing
   drawCommands: DrawCommand[];
-  canvasSnapshot: string | null; // data URL for undo/redo sync
+  canvasRevision: number;
 
   // Chat
   messages: ChatMessage[];
@@ -156,7 +156,7 @@ const initialState: GameState = {
   wordHint: '',
   timeRemaining: 0,
   drawCommands: [],
-  canvasSnapshot: null,
+  canvasRevision: 0,
   messages: [],
   guessOrder: [],
   settings: defaultSettings,
@@ -226,6 +226,8 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
       wordHint: generateHint(word.text),
       timeRemaining: state.settings.roundTime,
       drawCommands: [],
+      canvasRevision: state.canvasRevision + 1,
+      messages: [],
       guessOrder: [],
       players: updatedPlayers,
     });
@@ -262,6 +264,7 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   
   endRound: () => {
     const state = get();
+    if (state.phase !== 'drawing') return;
     const drawer = state.getCurrentDrawer();
     
     // Give drawer points based on how many people guessed
@@ -283,7 +286,7 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
       isSystemMessage: true,
     });
     
-    set({ phase: 'round-end' });
+    set({ phase: 'round-end', drawCommands: [], canvasRevision: state.canvasRevision + 1 });
   },
   
   nextRound: () => {
@@ -342,7 +345,7 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
     drawCommands: [...state.drawCommands, { type: 'clear' }],
   })),
   
-  setDrawCommands: (commands) => set({ drawCommands: commands }),
+  setDrawCommands: (commands) => set(state => ({ drawCommands: commands, canvasRevision: state.canvasRevision + 1 })),
   
   // Chat/Guessing
   addMessage: (message) => set((state) => ({
@@ -358,7 +361,7 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
     
     // Can't guess if you're drawing or already guessed correctly
     const player = state.players.find(p => p.id === playerId);
-    if (!player || player.isDrawing || player.hasGuessedCorrectly) {
+    if (state.phase !== 'drawing' || !player || player.isDrawing || player.hasGuessedCorrectly) {
       return false;
     }
     
@@ -397,7 +400,9 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
       const allGuessed = nonDrawers.every(p => p.hasGuessedCorrectly);
       
       if (allGuessed) {
-        setTimeout(() => get().endRound(), 1000);
+        setTimeout(() => {
+          if (get().currentRound === state.currentRound && get().guessOrder === updatedState.guessOrder) get().endRound();
+        }, 1000);
       }
     }
     

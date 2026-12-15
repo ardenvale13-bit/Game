@@ -18,14 +18,12 @@ export default function ChatPanel({
   const [guess, setGuess] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const {
-    messages,
-    currentPlayerId,
-    phase,
-    submitGuess,
-    isCurrentPlayerDrawing,
-    players,
-  } = useGameStore();
+  const messages = useGameStore(s => s.messages);
+  const currentPlayerId = useGameStore(s => s.currentPlayerId);
+  const phase = useGameStore(s => s.phase);
+  const submitGuess = useGameStore(s => s.submitGuess);
+  const isCurrentPlayerDrawing = useGameStore(s => s.isCurrentPlayerDrawing);
+  const players = useGameStore(s => s.players);
 
   const currentPlayer = players.find(p => p.id === currentPlayerId);
   const isDrawing = isCurrentPlayerDrawing();
@@ -34,7 +32,8 @@ export default function ChatPanel({
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = messagesEndRef.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -127,6 +126,7 @@ export default function ChatPanel({
           />
           <button
             type="submit"
+            onMouseDown={e => e.preventDefault()}
             className="btn btn-primary"
             disabled={!canGuess || !guess.trim()}
             style={{ padding: '12px 16px' }}

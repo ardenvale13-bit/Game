@@ -24,7 +24,7 @@ export default function GBAnswering({ onSubmitAnswer, onReroll, busy }: Props) {
     {self?.hasAnswered ? <div className="gb-submitted-waiting"><h3>Answer submitted!</h3><p>{s.ownAnswer}</p><p>Waiting for the others…</p></div> :
       <div className="gb-answer-section">
         <textarea className="gb-answer-input" aria-label={isSpotlight ? 'Your truthful answer' : 'Your fake answer'} value={answer} maxLength={200} disabled={busy} autoFocus
-          onChange={e => setAnswer(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={isSpotlight ? 'My real answer…' : `As ${spotlight?.name}, I would say…`} />
+          onChange={e => setAnswer(e.target.value)} onKeyDown={e => { if (!e.nativeEvent.isComposing && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={isSpotlight ? 'My real answer…' : `As ${spotlight?.name}, I would say…`} />
         <div className="gb-answer-footer"><span className="gb-char-count">{answer.length}/200</span>
           <button className="btn btn-primary" disabled={busy || !answer.trim()} onClick={submit}>Submit {isSpotlight ? 'Truth' : 'Bluff'}</button>
         </div>

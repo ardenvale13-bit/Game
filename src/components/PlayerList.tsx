@@ -1,7 +1,9 @@
 import useGameStore from '../store/gameStore';
 
 export default function PlayerList() {
-  const { players, currentPlayerId, getCurrentDrawer } = useGameStore();
+  const players = useGameStore(s => s.players);
+  const currentPlayerId = useGameStore(s => s.currentPlayerId);
+  const getCurrentDrawer = useGameStore(s => s.getCurrentDrawer);
   const currentDrawer = getCurrentDrawer();
 
   // Sort by score (highest first)

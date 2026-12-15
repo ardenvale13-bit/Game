@@ -19,26 +19,24 @@ export default function PictionaryGame() {
   const lobbyRoundCount = useLobbyStore((state) => state.roundCount);
   const endLobbyGame = useLobbyStore((state) => state.endGame);
 
-  const {
-    phase,
-    players,
-    currentPlayerId,
-    currentRound,
-    settings,
-    timeRemaining,
-    currentWord,
-    wordHint,
-    decrementTime,
-    getCurrentDrawer,
-    isCurrentPlayerDrawing,
-    nextRound,
-    resetGame,
-    setRoomCode,
-    setCurrentPlayer,
-    addPlayer,
-    updateSettings,
-    startWordSelection,
-  } = useGameStore();
+  const phase = useGameStore(s => s.phase);
+  const players = useGameStore(s => s.players);
+  const currentPlayerId = useGameStore(s => s.currentPlayerId);
+  const currentRound = useGameStore(s => s.currentRound);
+  const settings = useGameStore(s => s.settings);
+  const timeRemaining = useGameStore(s => s.timeRemaining);
+  const currentWord = useGameStore(s => s.currentWord);
+  const wordHint = useGameStore(s => s.wordHint);
+  const decrementTime = useGameStore(s => s.decrementTime);
+  const getCurrentDrawer = useGameStore(s => s.getCurrentDrawer);
+  const isCurrentPlayerDrawing = useGameStore(s => s.isCurrentPlayerDrawing);
+  const nextRound = useGameStore(s => s.nextRound);
+  const resetGame = useGameStore(s => s.resetGame);
+  const setRoomCode = useGameStore(s => s.setRoomCode);
+  const setCurrentPlayer = useGameStore(s => s.setCurrentPlayer);
+  const setPlayers = useGameStore(s => s.setPlayers);
+  const updateSettings = useGameStore(s => s.updateSettings);
+  const startWordSelection = useGameStore(s => s.startWordSelection);
 
   const currentDrawer = getCurrentDrawer();
   const isDrawing = isCurrentPlayerDrawing();
@@ -71,7 +69,7 @@ export default function PictionaryGame() {
 
   // Initialize game with lobby players (all clients)
   useEffect(() => {
-    if (!initialized.current && lobbyPlayers.length > 0 && players.length === 0) {
+    if (!initialized.current && lobbyPlayers.length > 0) {
       initialized.current = true;
 
       if (roomCode) setRoomCode(roomCode);
@@ -84,8 +82,7 @@ export default function PictionaryGame() {
         updateSettings({ rounds: lobbyRoundCount });
       }
 
-      lobbyPlayers.forEach((p, idx) => {
-        addPlayer({
+      setPlayers(lobbyPlayers.map((p, idx) => ({
           id: p.id,
           name: p.name,
           avatar: {
@@ -99,11 +96,10 @@ export default function PictionaryGame() {
           isDrawing: idx === 0,
           hasGuessedCorrectly: false,
           joinedAt: Date.now(),
-        });
-      });
+      })));
       // Game start is handled below — waits for sync channel to be ready
     }
-  }, [lobbyPlayers, players.length, roomCode, setRoomCode, setCurrentPlayer, addPlayer, updateSettings, lobbyRoundCount]);
+  }, [lobbyPlayers, players.length, roomCode, setRoomCode, setCurrentPlayer, setPlayers, updateSettings, lobbyRoundCount]);
 
   // HOST: start game only AFTER the sync channel is confirmed connected
   const gameStarted = useRef(false);
@@ -272,7 +268,7 @@ export default function PictionaryGame() {
 
         {/* Canvas area */}
         <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <DrawingCanvas
+          <DrawingCanvas key={currentRound}
             onDrawBroadcast={isDrawing ? broadcastDraw : undefined}
             onClearBroadcast={isDrawing ? broadcastClearCanvas : undefined}
             onSnapshotBroadcast={isDrawing ? broadcastSnapshot : undefined}
@@ -318,7 +314,7 @@ export default function PictionaryGame() {
 
       {/* Right Sidebar - Chat */}
       <div className="sidebar-right">
-        <ChatPanel
+        <ChatPanel key={currentRound}
           isHost={isHost}
           broadcastGuess={!isHost ? broadcastGuess : undefined}
           broadcastChatMessage={isHost ? broadcastChatMessage : undefined}

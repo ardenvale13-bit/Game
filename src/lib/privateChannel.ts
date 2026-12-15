@@ -54,7 +54,7 @@ export function createPrivateGameChannel(topic: string, playerId: string, isHost
       const pinKey = `peer-key:${topic}:${message.from}`;
       const pin = sessionStorage.getItem(pinKey);
       if (pin && pin !== fingerprint) return;
-      const key = await peerKey(await identity, message.publicKey);
+      const key = peers.get(message.from)?.key ?? await peerKey(await identity, message.publicKey);
       if (stopped) return;
       sessionStorage.setItem(pinKey, fingerprint);
       const fresh = peers.get(message.from)?.instance !== message.instance;
@@ -65,13 +65,16 @@ export function createPrivateGameChannel(topic: string, playerId: string, isHost
     })().catch(() => {});
   });
   raw.on('broadcast', { event: 'packet' }, ({ payload }) => {
-    const wire = payload as { from: string; to: string; fromInstance: string; toInstance: string; iv: string; bytes: string };
-    if (wire.to !== playerId || wire.toInstance !== instance || wire.fromInstance !== peers.get(wire.from)?.instance) return;
+    const wire = (Array.isArray(payload?.packets)
+      ? payload.packets.find((packet: Payload) => packet?.to === playerId)
+      : payload) as { from: string; to: string; fromInstance: string; toInstance: string; iv: string; bytes: string };
+    if (!wire || wire.to !== playerId || wire.toInstance !== instance || wire.fromInstance !== peers.get(wire.from)?.instance) return;
     const task = async () => {
       const decoded = await open(peers.get(wire.from)!.key, `${topic}:${wire.from}:${wire.to}:${wire.fromInstance}:${wire.toInstance}`, wire) as { id: string; event: string; payload: Payload };
-      if (stopped || received.has(decoded.id)) return;
+      if (stopped || wire.fromInstance !== peers.get(wire.from)?.instance || received.has(decoded.id)) return;
       const host = hostId();
       const drawing = ['draw', 'clear_canvas', 'canvas_snapshot'].includes(decoded.event);
+      if (drawing && decoded.payload.senderId !== wire.from) return;
       if (!isHost && wire.from !== host && !drawing && decoded.event !== 'board_force_end') return;
       // A peer cannot submit a vote or answer using somebody else's public ID.
       if (wire.from !== host) for (const field of ['senderId', 'voterId', 'playerId', 'callerId', 'catcherId']) {
@@ -94,7 +97,10 @@ export function createPrivateGameChannel(topic: string, playerId: string, isHost
         if (status === 'SUBSCRIBED') {
           connected = true; void announce(true); ready();
           clearInterval(timer);
-          timer = setInterval(() => void announce(true), 5000);
+          // Only retry an incomplete handshake. Rejoining sockets announce themselves.
+          timer = setInterval(() => {
+            if (!notified) void announce(true);
+          }, 5000);
         } else { connected = false; notified = false; hostAcknowledged = false; onStatus?.(status); }
       });
       return facade;
@@ -111,9 +117,16 @@ export function createPrivateGameChannel(topic: string, playerId: string, isHost
         return view ? [{ recipient, peer, view }] : [];
       });
       const task = async () => {
-        for (const { recipient, peer, view } of deliveries) {
+        const packets = await Promise.all(deliveries.map(async ({ recipient, peer, view }) => {
           const packet = await seal(peer.key, `${topic}:${playerId}:${recipient}:${instance}:${peer.instance}`, { id: crypto.randomUUID(), event: message.event, payload: view });
-          if (!closed) await raw.send({ type: 'broadcast', event: 'packet', payload: { from: playerId, to: recipient, fromInstance: instance, toInstance: peer.instance, ...packet } });
+          return { from: playerId, to: recipient, fromInstance: instance, toInstance: peer.instance, ...packet };
+        }));
+        // One broadcast for small encrypted envelopes, still sealed per recipient.
+        if (closed || !packets.length) return;
+        if (packets.length > 1 && packets.reduce((sum, p) => sum + p.bytes.length, 0) < 48000) {
+          await raw.send({ type: 'broadcast', event: 'packet', payload: { packets } });
+        } else {
+          for (const payload of packets) await raw.send({ type: 'broadcast', event: 'packet', payload });
         }
       };
       outgoing = outgoing.then(task).catch(() => {});

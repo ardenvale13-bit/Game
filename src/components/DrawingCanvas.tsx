@@ -11,20 +11,16 @@ const COLOR_PRESETS = [
   '#8B5CF6', '#EC4899', '#F472B6', '#78716C',
 ];
 
-interface CanvasState {
-  imageData: ImageData | null;
-}
-
 interface DrawingCanvasProps {
   onDrawBroadcast?: (cmd: DrawCommand) => void;
   onClearBroadcast?: () => void;
-  onSnapshotBroadcast?: (dataUrl: string) => void;
+  onSnapshotBroadcast?: (commands: DrawCommand[]) => void;
 }
 
 export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSnapshotBroadcast }: DrawingCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
+  const drawing = useRef(false);
   const [currentColor, setCurrentColor] = useState('#000000');
   const [brushSize, setBrushSize] = useState(10);
   const [tool, setTool] = useState<'brush' | 'eraser' | 'fill'>('brush');
@@ -35,27 +31,16 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
   const lastRenderedRef = useRef(0);
 
   // Undo/Redo stacks
-  const [undoStack, setUndoStack] = useState<CanvasState[]>([]);
-  const [redoStack, setRedoStack] = useState<CanvasState[]>([]);
+  const [undoStack, setUndoStack] = useState<DrawCommand[][]>([]);
+  const [redoStack, setRedoStack] = useState<DrawCommand[][]>([]);
   const maxHistorySize = 50;
 
-  const {
-    phase,
-    currentRound,
-    drawCommands,
-    canvasSnapshot,
-    addDrawCommand,
-    clearCanvas,
-    isCurrentPlayerDrawing,
-  } = useGameStore();
-
-  const canDraw = isCurrentPlayerDrawing() && phase === 'drawing';
-  const canDrawRef = useRef(canDraw);
-
-  useEffect(() => {
-    canDrawRef.current = canDraw;
-  }, [canDraw]);
-
+  const waiting = useGameStore(s => s.phase === 'word-selection' && !s.isCurrentPlayerDrawing());
+  const canDraw = useGameStore(s => s.phase === 'drawing' && s.isCurrentPlayerDrawing());
+  const [layout, setLayout] = useState(0);
+  const canvasRevision = useGameStore(s => s.canvasRevision);
+  const drawCommands = useGameStore(s => canDraw ? null : s.drawCommands);
+  const { addDrawCommand, clearCanvas } = useGameStore.getState();
   // Get canvas display dimensions
   const getCanvasRect = () => containerRef.current?.getBoundingClientRect() || null;
 
@@ -106,90 +91,63 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
       data[idx + 3] = 255;
     };
 
-    const stack: [number, number][] = [[x, y]];
-    const visited = new Set<string>();
-
-    while (stack.length > 0) {
-      const [cx, cy] = stack.pop()!;
-      const key = `${cx},${cy}`;
-
-      if (visited.has(key)) continue;
-      if (cx < 0 || cx >= width || cy < 0 || cy >= height) continue;
-
-      const idx = (cy * width + cx) * 4;
-      if (!colorMatch(idx)) continue;
-
-      visited.add(key);
-      setPixel(idx);
-
-      stack.push([cx + 1, cy]);
-      stack.push([cx - 1, cy]);
-      stack.push([cx, cy + 1]);
-      stack.push([cx, cy - 1]);
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    // Mark on enqueue so each pixel takes at most one slot in the work list.
+    const stack = new Uint32Array(width * height);
+    const visited = new Uint8Array(width * height);
+    let count = 0;
+    const enqueue = (pixel: number) => {
+      if (visited[pixel] || !colorMatch(pixel * 4)) return;
+      visited[pixel] = 1;
+      stack[count++] = pixel;
+    };
+    enqueue(y * width + x);
+    while (count) {
+      const pixel = stack[--count];
+      setPixel(pixel * 4);
+      const column = pixel % width;
+      if (column > 0) enqueue(pixel - 1);
+      if (column + 1 < width) enqueue(pixel + 1);
+      if (pixel >= width) enqueue(pixel - width);
+      if (pixel + width < visited.length) enqueue(pixel + width);
     }
 
     ctx.putImageData(imageData, 0, 0);
   }, []);
 
-  // --- SNAPSHOT: render canvas snapshot from undo/redo sync ---
-  useEffect(() => {
-    if (canDraw || !canvasSnapshot) return; // Only for non-drawers
-
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const img = new Image();
-    img.onload = () => {
-      const dpr = window.devicePixelRatio || 1;
-      // Reset transform to draw at pixel level then restore
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Clear the snapshot so it doesn't re-trigger
-      useGameStore.setState({ canvasSnapshot: null });
-    };
-    img.src = canvasSnapshot;
-  }, [canvasSnapshot, canDraw]);
-
-  // Clear the bitmap and replay cursor whenever the round changes. The game
-  // skips the old word-selection phase, so phase alone cannot identify this.
+  // Redraw from normalized history on undo, redo, reconnect or turn reset.
   useEffect(() => {
     const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (canvas && container) {
-      const ctx = canvas.getContext('2d');
-      const rect = container.getBoundingClientRect();
-      if (ctx && rect.width > 0 && rect.height > 0) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, rect.width, rect.height);
-      }
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx) {
+      ctx.save();
+      ctx.resetTransform();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
     }
     lastRenderedRef.current = 0;
     replayLastPosRef.current = null;
-    setUndoStack([]);
-    setRedoStack([]);
-  }, [currentRound]);
+    drawing.current = false;
+    lastPosRef.current = null;
+  }, [canvasRevision, layout]);
 
   // --- REPLAY: render incoming draw commands for non-drawers ---
   useEffect(() => {
-    if (canDraw) return; // Drawer draws directly, skip replay
+    const commands = drawCommands ?? useGameStore.getState().drawCommands;
 
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
-    if (drawCommands.length <= lastRenderedRef.current) return;
+    if (commands.length <= lastRenderedRef.current) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const rect = container.getBoundingClientRect();
 
-    for (let i = lastRenderedRef.current; i < drawCommands.length; i++) {
-      const cmd = drawCommands[i];
+    for (let i = lastRenderedRef.current; i < commands.length; i++) {
+      const cmd = commands[i];
 
       if (cmd.type === 'clear') {
         ctx.fillStyle = '#FFFFFF';
@@ -231,92 +189,37 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
       }
     }
 
-    lastRenderedRef.current = drawCommands.length;
-  }, [drawCommands, canDraw, floodFill]);
+    lastRenderedRef.current = commands.length;
+  }, [drawCommands, canvasRevision, layout, floodFill]);
 
   // Save current canvas state to undo stack
-  const saveToHistory = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    setUndoStack(prev => {
-      const newStack = [...prev, { imageData }];
-      if (newStack.length > maxHistorySize) {
-        newStack.shift();
-      }
-      return newStack;
-    });
-
+  // Store immutable stroke histories instead of fifty full-resolution bitmaps.
+  const saveToHistory = () => {
+    const commands = useGameStore.getState().drawCommands;
+    setUndoStack(prev => [...prev.slice(1 - maxHistorySize), commands]);
     setRedoStack([]);
-  }, []);
+  };
 
-  // Broadcast canvas snapshot after undo/redo so other players see the change
-  const broadcastCanvasSnapshot = useCallback(() => {
-    if (!onSnapshotBroadcast) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    // Use low-quality JPEG to reduce payload size
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
-    onSnapshotBroadcast(dataUrl);
+  const restore = useCallback((commands: DrawCommand[]) => {
+    useGameStore.getState().setDrawCommands(commands);
+    onSnapshotBroadcast?.(commands);
   }, [onSnapshotBroadcast]);
 
-  // Undo function
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0 || !canDraw) return;
+    if (!canDraw || !undoStack.length) return;
+    const current = useGameStore.getState().drawCommands;
+    setRedoStack(prev => [...prev, current]);
+    setUndoStack(prev => prev.slice(0, -1));
+    restore(undoStack[undoStack.length - 1]);
+  }, [canDraw, undoStack, restore]);
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const currentImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    setRedoStack(prev => [...prev, { imageData: currentImageData }]);
-
-    const newUndoStack = [...undoStack];
-    const previousState = newUndoStack.pop();
-    setUndoStack(newUndoStack);
-
-    if (previousState?.imageData) {
-      ctx.putImageData(previousState.imageData, 0, 0);
-    } else {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
-    // Sync the undo visually to other players
-    broadcastCanvasSnapshot();
-  }, [undoStack, canDraw, broadcastCanvasSnapshot]);
-
-  // Redo function
   const handleRedo = useCallback(() => {
-    if (redoStack.length === 0 || !canDraw) return;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const currentImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    setUndoStack(prev => [...prev, { imageData: currentImageData }]);
-
-    const newRedoStack = [...redoStack];
-    const nextState = newRedoStack.pop();
-    setRedoStack(newRedoStack);
-
-    if (nextState?.imageData) {
-      ctx.putImageData(nextState.imageData, 0, 0);
-    }
-
-    // Sync the redo visually to other players
-    broadcastCanvasSnapshot();
-  }, [redoStack, canDraw, broadcastCanvasSnapshot]);
+    if (!canDraw || !redoStack.length) return;
+    const current = useGameStore.getState().drawCommands;
+    setUndoStack(prev => [...prev, current]);
+    setRedoStack(prev => prev.slice(0, -1));
+    restore(redoStack[redoStack.length - 1]);
+  }, [canDraw, redoStack, restore]);
 
   // Keyboard shortcuts for undo/redo
   useEffect(() => {
@@ -341,180 +244,35 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [canDraw, handleUndo, handleRedo]);
 
-  // Helper: replay all draw commands directly onto the canvas (for non-drawers after resize)
-  const replayAllCommands = useCallback((ctx: CanvasRenderingContext2D, rect: DOMRect) => {
-    const cmds = useGameStore.getState().drawCommands;
-    let rPos: { x: number; y: number } | null = null;
-
-    for (const cmd of cmds) {
-      if (cmd.type === 'clear') {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, rect.width, rect.height);
-        rPos = null;
-      } else if (cmd.type === 'start') {
-        if (cmd.size === 0 && cmd.color) {
-          floodFill((cmd.x ?? 0) * rect.width, (cmd.y ?? 0) * rect.height, cmd.color);
-        } else {
-          const x = (cmd.x ?? 0) * rect.width;
-          const y = (cmd.y ?? 0) * rect.height;
-          rPos = { x, y };
-          ctx.strokeStyle = cmd.color || '#000000';
-          ctx.lineWidth = cmd.size || 10;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, y);
-          ctx.stroke();
-        }
-      } else if (cmd.type === 'draw') {
-        if (rPos) {
-          const x = (cmd.x ?? 0) * rect.width;
-          const y = (cmd.y ?? 0) * rect.height;
-          ctx.beginPath();
-          ctx.moveTo(rPos.x, rPos.y);
-          ctx.lineTo(x, y);
-          ctx.stroke();
-          rPos = { x, y };
-        }
-      } else if (cmd.type === 'end') {
-        rPos = null;
-      }
-    }
-
-    lastRenderedRef.current = cmds.length;
-    replayLastPosRef.current = null;
-  }, [floodFill]);
-
-  // Set up canvas dimensions. Android reports several intermediate viewport
-  // sizes while rotating, so resize only after the layout has settled and keep
-  // one copy of the pre-rotation bitmap for the whole resize burst.
+  // Resizing clears the bitmap. Replay the same normalized history on every device.
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
-
-    const copyCanvas = () => {
-      if (canvas.width < 1 || canvas.height < 1) return null;
-
-      const copy = document.createElement('canvas');
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      const copyCtx = copy.getContext('2d');
-      if (!copyCtx) return null;
-
-      copyCtx.drawImage(canvas, 0, 0);
-      return copy;
-    };
-
-    const resizeCanvas = (preservedBitmap: HTMLCanvasElement | null = null) => {
+    const resize = () => {
       const rect = container.getBoundingClientRect();
-      if (rect.width < 2 || rect.height < 2) return;
-
       const dpr = window.devicePixelRatio || 1;
-      const newW = Math.round(rect.width * dpr);
-      const newH = Math.round(rect.height * dpr);
-
-      // Skip if canvas is already the correct size
-      if (canvas.width === newW && canvas.height === newH) return;
-
-      const isDrawer = canDrawRef.current;
-
-      // A direct resize (including the initial layout) may not have gone
-      // through the debounced path, so take a copy here as a fallback.
-      if (isDrawer && !preservedBitmap) {
-        preservedBitmap = copyCanvas();
-      }
-
-      // Resize the canvas bitmap (this clears it)
-      canvas.width = newW;
-      canvas.height = newH;
-
-      const newCtx = canvas.getContext('2d');
-      if (newCtx) {
-        newCtx.scale(dpr, dpr);
-        newCtx.lineCap = 'round';
-        newCtx.lineJoin = 'round';
-        newCtx.fillStyle = '#FFFFFF';
-        newCtx.fillRect(0, 0, rect.width, rect.height);
-
-        if (isDrawer) {
-          // DRAWER: restore the bitmap captured before Android began rotating.
-          const bitmap = preservedBitmap;
-          if (bitmap && bitmap.width > 0 && bitmap.height > 0) {
-            newCtx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, 0, 0, rect.width, rect.height);
-          }
-        } else {
-          // NON-DRAWER: replay all draw commands directly (no React state updates)
-          replayAllCommands(newCtx, rect);
-        }
-      }
+      const width = Math.round(rect.width * dpr);
+      const height = Math.round(rect.height * dpr);
+      if (!width || !height || (canvas.width === width && canvas.height === height)) return;
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d')?.scale(dpr, dpr);
+      setLayout(value => value + 1);
     };
-
-    // Initial sizing
-    resizeCanvas();
-
-    let resizeTimer: number | undefined;
-    let resizeFrame: number | undefined;
-    let pendingBitmap: HTMLCanvasElement | null = null;
-
-    const scheduleResize = () => {
-      // End any in-progress gesture. Android cancels touches during rotation,
-      // and keeping the stale point would draw a line from the old orientation.
-      lastPosRef.current = null;
-      replayLastPosRef.current = null;
-
-      if (canDrawRef.current && !pendingBitmap) {
-        pendingBitmap = copyCanvas();
-      }
-
-      if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => {
-        const bitmap = pendingBitmap;
-        pendingBitmap = null;
-        resizeFrame = window.requestAnimationFrame(() => resizeCanvas(bitmap));
-      }, 160);
-    };
-
-    // ResizeObserver catches the final CSS layout; the explicit viewport and
-    // orientation listeners cover Android browsers that delay observer updates.
-    const observer = new ResizeObserver(scheduleResize);
+    resize();
+    const observer = new ResizeObserver(resize);
     observer.observe(container);
-    window.addEventListener('resize', scheduleResize);
-    window.addEventListener('orientationchange', scheduleResize);
-    window.visualViewport?.addEventListener('resize', scheduleResize);
-
+    window.addEventListener('resize', resize);
     return () => {
       observer.disconnect();
-      window.removeEventListener('resize', scheduleResize);
-      window.removeEventListener('orientationchange', scheduleResize);
-      window.visualViewport?.removeEventListener('resize', scheduleResize);
-      if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
-      if (resizeFrame !== undefined) window.cancelAnimationFrame(resizeFrame);
+      window.removeEventListener('resize', resize);
     };
-  }, [replayAllCommands]);
+  }, []);
 
-  // Get position from mouse/touch event
-  const getPosition = (e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-
-    const rect = canvas.getBoundingClientRect();
-    let clientX: number, clientY: number;
-
-    if ('touches' in e) {
-      if (e.touches.length === 0) return null;
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    }
-
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-    };
+  const getPosition = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
   // Draw on canvas (local drawing for the drawer)
@@ -537,99 +295,48 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
   };
 
   // Drawing handlers
-  const handleStart = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!canDraw) return;
+  const handleStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!canDraw || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
 
     const pos = getPosition(e);
-    if (!pos) return;
+
 
     const rect = getCanvasRect();
 
+    if (!rect?.width || !rect.height) return;
     saveToHistory();
-
-    // Fill tool
-    if (tool === 'fill') {
-      floodFill(pos.x, pos.y, currentColor);
-      addDrawCommand({
-        type: 'start',
-        x: pos.x,
-        y: pos.y,
-        color: currentColor,
-        size: 0,
-      });
-      // Broadcast normalized fill command
-      if (onDrawBroadcast && rect) {
-        onDrawBroadcast({
-          type: 'start',
-          x: pos.x / rect.width,
-          y: pos.y / rect.height,
-          color: currentColor,
-          size: 0,
-        });
-      }
-      return;
-    }
-
-    setIsDrawing(true);
-    lastPosRef.current = pos;
-    draw(pos, pos);
-
     const color = tool === 'eraser' ? '#FFFFFF' : currentColor;
-    const size = tool === 'eraser' ? brushSize * 2 : brushSize;
-
-    addDrawCommand({
-      type: 'start',
-      x: pos.x,
-      y: pos.y,
-      color,
-      size,
-    });
-
-    // Broadcast normalized
-    if (onDrawBroadcast && rect) {
-      onDrawBroadcast({
-        type: 'start',
-        x: pos.x / rect.width,
-        y: pos.y / rect.height,
-        color,
-        size,
-      });
+    const size = tool === 'fill' ? 0 : tool === 'eraser' ? brushSize * 2 : brushSize;
+    if (tool === 'fill') {
+      floodFill(pos.x, pos.y, color);
+    } else {
+      drawing.current = true;
+      lastPosRef.current = pos;
+      draw(pos, pos);
     }
+    const command: DrawCommand = { type: 'start', x: pos.x / rect.width, y: pos.y / rect.height, color, size };
+    addDrawCommand(command);
+    onDrawBroadcast?.(command);
   };
 
-  const handleMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!canDraw || !isDrawing || !lastPosRef.current) return;
+  const handleMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!e.isPrimary || !canDraw || !drawing.current || !lastPosRef.current) return;
     e.preventDefault();
-
     const pos = getPosition(e);
-    if (!pos) return;
-
     const rect = getCanvasRect();
-
+    if (!rect?.width || !rect.height) return;
     draw(lastPosRef.current, pos);
-
-    addDrawCommand({
-      type: 'draw',
-      x: pos.x,
-      y: pos.y,
-    });
-
-    // Broadcast normalized
-    if (onDrawBroadcast && rect) {
-      onDrawBroadcast({
-        type: 'draw',
-        x: pos.x / rect.width,
-        y: pos.y / rect.height,
-      });
-    }
-
+    const command: DrawCommand = { type: 'draw', x: pos.x / rect.width, y: pos.y / rect.height };
+    addDrawCommand(command);
+    onDrawBroadcast?.(command);
     lastPosRef.current = pos;
   };
 
-  const handleEnd = () => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
+  const handleEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!e.isPrimary || !drawing.current || !canDraw) return;
+    drawing.current = false;
     lastPosRef.current = null;
     addDrawCommand({ type: 'end' });
     onDrawBroadcast?.({ type: 'end' });
@@ -674,18 +381,15 @@ export default function DrawingCanvas({ onDrawBroadcast, onClearBroadcast, onSna
       >
         <canvas
           ref={canvasRef}
-          onMouseDown={handleStart}
-          onMouseMove={handleMove}
-          onMouseUp={handleEnd}
-          onMouseLeave={handleEnd}
-          onTouchStart={handleStart}
-          onTouchMove={handleMove}
-          onTouchEnd={handleEnd}
-          onTouchCancel={handleEnd}
+          onPointerDown={handleStart}
+          onPointerMove={handleMove}
+          onPointerUp={handleEnd}
+          onPointerCancel={handleEnd}
+          onLostPointerCapture={handleEnd}
           style={{ touchAction: 'none', width: '100%', height: '100%', display: 'block' }}
         />
 
-        {phase === 'word-selection' && !isCurrentPlayerDrawing() && (
+        {waiting && (
           <div style={{
             position: 'absolute',
             inset: 0,

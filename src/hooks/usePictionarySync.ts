@@ -5,7 +5,7 @@ import { privateGameChannel } from '../lib/privateGameChannel';
 import { projectGamePayload } from '../lib/gamePrivacy';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useGameStore } from '../store/gameStore';
-import type { DrawCommand, ChatMessage, GamePhase } from '../store/gameStore';
+import type { DrawCommand, ChatMessage, GamePhase, Player } from '../store/gameStore';
 
 interface UsePictionarySyncOptions {
   roomCode: string | null;
@@ -18,6 +18,14 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
   const channelRef = useRef<RealtimeChannel | null>(null);
   const [isReady, setIsReady] = useState(false);
   const store = useGameStore;
+
+  const pending = useRef<DrawCommand[]>([]);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelBatch = useCallback(() => {
+    clearTimeout(flushTimer.current);
+    flushTimer.current = undefined;
+    pending.current = [];
+  }, []);
 
   // Subscribe to game channel
   useEffect(() => {
@@ -34,21 +42,24 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
     });
 
     // --- DRAWING EVENTS (all clients listen) ---
+    const isCurrentDrawing = (payload: { round: number; senderId: string }) => {
+      const state = store.getState();
+      return state.phase === 'drawing' && state.currentRound === payload.round &&
+        state.getCurrentDrawer()?.id === payload.senderId;
+    };
     channel.on('broadcast', { event: 'draw' }, ({ payload }) => {
-      if (!payload) return;
-      const cmd = payload as DrawCommand;
-      store.getState().addDrawCommand(cmd);
+      if (!payload || !isCurrentDrawing(payload) || !Array.isArray(payload.commands)) return;
+      store.setState(s => ({ drawCommands: [...s.drawCommands, ...payload.commands] }));
     });
 
-    channel.on('broadcast', { event: 'clear_canvas' }, () => {
-      store.getState().clearCanvas();
+    channel.on('broadcast', { event: 'clear_canvas' }, ({ payload }) => {
+      if (payload && isCurrentDrawing(payload)) store.getState().clearCanvas();
     });
 
-    // Canvas snapshot (for undo/redo sync — replaces the canvas with a bitmap)
     channel.on('broadcast', { event: 'canvas_snapshot' }, ({ payload }) => {
-      if (!payload) return;
-      const { dataUrl } = payload as { dataUrl: string };
-      store.setState({ canvasSnapshot: dataUrl });
+      if (payload && isCurrentDrawing(payload) && Array.isArray(payload.commands)) {
+        store.getState().setDrawCommands(payload.commands);
+      }
     });
 
     // Every client listens for processed chat and guess results. Keeping these
@@ -90,31 +101,15 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
           wordHint: string;
           timeRemaining: number;
           currentWord: string | null;
-          drawCommands: DrawCommand[];
-          players: Array<{
-            id: string;
-            name: string;
-            score: number;
-            isDrawing: boolean;
-            hasGuessedCorrectly: boolean;
-          }>;
+          drawCommands?: DrawCommand[];
+          players: Player[];
         };
 
         // Apply state updates
-        const currentPlayers = store.getState().players;
-        const updatedPlayers = currentPlayers.map(p => {
-          const synced = state.players.find(sp => sp.id === p.id);
-          if (synced) {
-            return {
-              ...p,
-              score: synced.score,
-              isDrawing: synced.isDrawing,
-              hasGuessedCorrectly: synced.hasGuessedCorrectly,
-            };
-          }
-          return p;
-        });
-
+        const local = store.getState();
+        if (state.currentRound < local.currentRound) return;
+        const reset = state.currentRound !== local.currentRound || state.phase !== local.phase;
+        if (reset) cancelBatch();
         store.setState({
           phase: state.phase,
           currentRound: state.currentRound,
@@ -122,12 +117,13 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
           currentDrawerIndex: state.currentDrawerIndex,
           wordHint: state.wordHint,
           timeRemaining: state.timeRemaining,
-          // Only set currentWord if this player is the drawer
-          currentWord: currentPlayers[state.currentDrawerIndex]?.id === playerId
-            ? state.currentWord
-            : null,
-          drawCommands: state.drawCommands,
-          players: updatedPlayers,
+          currentWord: state.currentWord,
+          ...(reset || state.drawCommands ? {
+            drawCommands: state.drawCommands ?? [],
+            canvasRevision: local.canvasRevision + 1,
+          } : {}),
+          ...(state.currentRound !== local.currentRound ? { messages: [] } : {}),
+          players: state.players,
         });
       });
 
@@ -145,6 +141,8 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
         if (!payload) return;
         store.setState({
           currentWord: (payload as { word: string }).word,
+          drawCommands: [],
+          canvasRevision: store.getState().canvasRevision + 1,
           phase: 'round-end',
         });
       });
@@ -154,7 +152,7 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
     if (isHost) {
       // Host validates guesses from other players
       channel.on('broadcast', { event: 'submit_guess' }, ({ payload }) => {
-        if (!payload) return;
+        if (!payload || payload.round !== store.getState().currentRound) return;
         const { senderId, playerName, guess } = payload as {
           senderId: string;
           playerName: string;
@@ -199,46 +197,40 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
       });
 
       // Host responds to state requests from newly connected clients
-      channel.on('broadcast', { event: 'request_state' }, () => {
-        // Small delay to ensure store is current
-        setTimeout(() => {
-          const state = store.getState();
-          if (state.phase === 'lobby') return; // Game hasn't started yet
+      channel.on('broadcast', { event: 'request_state' }, ({ payload }) => {
+        if (!payload?.senderId) return;
+        // Reply only to the reconnecting player.
+        const state = store.getState();
+        if (state.phase === 'lobby') return; // Game hasn't started yet
 
-          channel.send({
-            type: 'broadcast',
-            event: 'game_state',
-            payload: {
-              phase: state.phase,
-              currentRound: state.currentRound,
-              totalRounds: state.totalRounds,
-              currentDrawerIndex: state.currentDrawerIndex,
-              wordHint: state.wordHint,
-              timeRemaining: state.timeRemaining,
-              currentWord: state.currentWord,
-              drawCommands: state.drawCommands,
-              players: state.players.map(p => ({
-                id: p.id,
-                name: p.name,
-                score: p.score,
-                isDrawing: p.isDrawing,
-                hasGuessedCorrectly: p.hasGuessedCorrectly,
-              })),
-            },
-          });
+        channel.send({
+          type: 'broadcast',
+          event: 'game_state',
+          payload: {
+            phase: state.phase,
+            currentRound: state.currentRound,
+            totalRounds: state.totalRounds,
+            currentDrawerIndex: state.currentDrawerIndex,
+            wordHint: state.wordHint,
+            timeRemaining: state.timeRemaining,
+            currentWord: state.currentWord,
+            targetPlayerId: payload.senderId,
+            drawCommands: state.drawCommands,
+            players: state.players,
+          },
+        });
 
-          // Also send word options if in word selection and drawer is non-host
-          if (state.phase === 'word-selection') {
-            const drawer = state.players[state.currentDrawerIndex];
-            if (drawer && !drawer.isHost && state.wordOptions.length > 0) {
-              channel.send({
-                type: 'broadcast',
-                event: 'word_options',
-                payload: { targetPlayerId: drawer.id, words: state.wordOptions },
-              });
-            }
+        // Also send word options if in word selection and drawer is non-host
+        if (state.phase === 'word-selection') {
+          const drawer = state.players[state.currentDrawerIndex];
+          if (drawer && !drawer.isHost && state.wordOptions.length > 0) {
+            channel.send({
+              type: 'broadcast',
+              event: 'word_options',
+              payload: { targetPlayerId: drawer.id, words: state.wordOptions },
+            });
           }
-        }, 200);
+        }
       });
     }
 
@@ -253,13 +245,14 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
           channel.send({
             type: 'broadcast',
             event: 'request_state',
-            payload: {},
+            payload: { senderId: playerId },
           });
         }
       }
     });
 
     return () => {
+      cancelBatch();
       channel.unsubscribe();
       channelRef.current = null;
       setIsReady(false);
@@ -285,39 +278,30 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
         wordHint: state.wordHint,
         timeRemaining: state.timeRemaining,
         currentWord: state.currentWord,
-        drawCommands: state.drawCommands,
-        players: state.players.map(p => ({
-          id: p.id,
-          name: p.name,
-          score: p.score,
-          isDrawing: p.isDrawing,
-          hasGuessedCorrectly: p.hasGuessedCorrectly,
-        })),
+        players: state.players,
       },
     });
   }, [isHost]);
 
-  // Broadcast draw command (from drawer)
+  // Paint immediately on the drawer. Send ordered points together at most 15 times/sec.
   const broadcastDraw = useCallback((command: DrawCommand) => {
-    const channel = channelRef.current;
-    if (!channel) return;
-    channel.send({
-      type: 'broadcast',
-      event: 'draw',
-      payload: command,
-    });
-  }, []);
+    const round = store.getState().currentRound;
+    pending.current.push(command);
+    if (flushTimer.current !== undefined) return;
+    flushTimer.current = setTimeout(() => {
+      const commands = pending.current;
+      cancelBatch();
+      const state = store.getState();
+      if (state.phase !== 'drawing' || state.currentRound !== round) return;
+      channelRef.current?.send({ type: 'broadcast', event: 'draw', payload: { senderId: playerId, round, commands } });
+    }, 67);
+  }, [cancelBatch, playerId]);
 
-  // Broadcast clear canvas
   const broadcastClearCanvas = useCallback(() => {
-    const channel = channelRef.current;
-    if (!channel) return;
-    channel.send({
-      type: 'broadcast',
-      event: 'clear_canvas',
-      payload: {},
-    });
-  }, []);
+    cancelBatch();
+    channelRef.current?.send({ type: 'broadcast', event: 'clear_canvas',
+      payload: { senderId: playerId, round: store.getState().currentRound } });
+  }, [cancelBatch, playerId]);
 
   // Submit guess (from non-host non-drawer players)
   const broadcastGuess = useCallback((playerName: string, guess: string) => {
@@ -326,7 +310,7 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
     channel.send({
       type: 'broadcast',
       event: 'submit_guess',
-      payload: { senderId: playerId, playerName, guess },
+      payload: { senderId: playerId, playerName, guess, round: store.getState().currentRound },
     });
   }, [playerId]);
 
@@ -374,16 +358,11 @@ export function usePictionarySync({ roomCode, playerId, isHost, onForceEnd }: Us
     });
   }, []);
 
-  // Broadcast canvas snapshot (for undo/redo sync)
-  const broadcastSnapshot = useCallback((dataUrl: string) => {
-    const channel = channelRef.current;
-    if (!channel) return;
-    channel.send({
-      type: 'broadcast',
-      event: 'canvas_snapshot',
-      payload: { dataUrl },
-    });
-  }, []);
+  const broadcastSnapshot = useCallback((commands: DrawCommand[]) => {
+    cancelBatch();
+    channelRef.current?.send({ type: 'broadcast', event: 'canvas_snapshot',
+      payload: { senderId: playerId, round: store.getState().currentRound, commands } });
+  }, [cancelBatch, playerId]);
 
   const broadcastForceEnd = useCallback(() => {
     const channel = channelRef.current;

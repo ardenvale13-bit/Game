@@ -38,6 +38,33 @@
 
 /* ====== CARD BASE STYLES ====== */
 
+/* Both 700 × 1000 faces have a decorative frame and a ghost at the bottom. */
+.cah-black-card,
+.cah-white-card {
+  aspect-ratio: 7 / 10;
+  flex: none;
+  align-self: center;
+  max-width: 100%;
+  background: center / contain no-repeat;
+}
+
+.cah-card-text {
+  position: absolute;
+  inset: 16% 13% 20%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.cah-white-card .cah-card-text {
+  inset: 13% 11% 17%;
+  text-shadow: 0 0 3px #fff;
+}
+
+.cah-white-card:has(.cah-swap-btn, .cah-selection-order) .cah-card-text {
+  top: 34px;
+}
+
 /* Black/Prompt Card */
 .cah-black-card-container {
   display: flex;
@@ -48,15 +75,11 @@
 
 .cah-black-card {
   background-image: url('/cah/prompt.png');
-  background-size: 100% 100%;
-  background-position: center;
   color: #fff;
   border: none;
   border-radius: 16px;
   overflow: hidden;
-  padding: 32px 28px;
   width: 252px;
-  min-height: 360px;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -67,14 +90,10 @@
 
 .cah-black-card.small {
   width: 196px;
-  min-height: 280px;
-  padding: 26px 22px;
 }
 
 .cah-black-card.large {
   width: 294px;
-  min-height: 420px;
-  padding: 28px 22px;
 }
 
 .cah-black-card .cah-card-text {
@@ -116,15 +135,11 @@
 /* White/Fill Cards */
 .cah-white-card {
   background-image: url('/cah/fill.png');
-  background-size: 100% 100%;
-  background-position: center;
   color: #1a1a2e;
   border: none;
   border-radius: 12px;
   overflow: hidden;
-  padding: 22px 18px;
   width: 126px;
-  min-height: 180px;
   cursor: pointer;
   transition: all 0.3s ease;
   position: relative;
@@ -168,7 +183,7 @@
 
 .cah-white-card .cah-card-text {
   font-family: 'Delius Unicase', cursive;
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.3;
   color: #1a1a2e;
@@ -176,8 +191,8 @@
 
 .cah-selection-order {
   position: absolute;
-  top: -10px;
-  right: -10px;
+  top: 4px;
+  right: 4px;
   width: 28px;
   height: 28px;
   background: var(--accent-primary);
@@ -306,7 +321,6 @@
 
 .cah-white-card.in-submission {
   width: 112px;
-  min-height: 160px;
   cursor: inherit;
   animation: none;
 }
@@ -740,8 +754,6 @@
 
   .cah-white-card {
     width: 98px;
-    min-height: 140px;
-    padding: 10px 8px;
   }
 
   .cah-white-card .cah-card-text {
@@ -751,8 +763,6 @@
 
   .cah-black-card {
     width: 210px;
-    min-height: 300px;
-    padding: 18px 14px;
   }
 
   .cah-black-card .cah-card-text {
@@ -761,12 +771,10 @@
 
   .cah-black-card.small {
     width: 168px;
-    min-height: 240px;
   }
 
   .cah-white-card.in-submission {
     width: 94px;
-    min-height: 134px;
   }
 
   .cah-selection-bar {
@@ -805,8 +813,7 @@
 
 @media (max-width: 380px) {
   .cah-white-card {
-    width: calc((100vw - 50px) / 3);
-    min-height: 138px;
+    width: calc((100% - 12px) / 3);
   }
 
   .cah-white-card.in-submission {

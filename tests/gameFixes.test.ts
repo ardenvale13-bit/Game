@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import wyr from '../src/games/wyr/wyrStore';
+import drawing from '../src/store/gameStore';
 import meme from '../src/games/meme/memeStore';
 import ff from '../src/games/family-feud/familyFeudStore';
 import codenames from '../src/games/codenames/codenamesStore';
@@ -20,6 +21,34 @@ Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value:
   removeItem: (key: string) => memory.delete(key),
 } });
 const players = ['a', 'b', 'c'].map(id => ({ id, name: id, avatarId: id, avatarFilename: `${id}.png`, isHost: id === 'a' }));
+
+test('turn changes discard the drawing, guesses and old point awards', () => {
+  const game = drawing.getState();
+  game.setPlayers(players.map(p => ({ ...p, score: 0, joinedAt: 1, isDrawing: false,
+    hasGuessedCorrectly: false, avatar: { id: p.id, name: p.id, filename: p.avatarFilename, category: 'misc' } })));
+  game.startWordSelection();
+  game.addDrawCommand({ type: 'start', x: 0.4, y: 0.3 });
+  assert.ok(game.submitGuess('b', 'b', drawing.getState().currentWord!));
+  game.endRound();
+  game.endRound();
+  assert.equal(drawing.getState().players[0].score, 10);
+  assert.deepEqual(drawing.getState().drawCommands, []);
+  assert.equal(game.submitGuess('c', 'c', drawing.getState().currentWord!), false);
+  game.nextRound();
+  assert.equal(game.getCurrentDrawer()?.id, 'b');
+  assert.equal(drawing.getState().messages.length, 1);
+  assert.equal(drawing.getState().players[1].hasGuessedCorrectly, false);
+});
+
+test('Meme It starts each caption timer at 45 seconds and keeps voting at 20', () => {
+  meme.getState().initFromLobby(players);
+  meme.getState().startCaptionPhase('first', '/first', false, 1);
+  assert.equal(meme.getState().timeRemaining, 45);
+  meme.getState().startVotingPhase();
+  assert.equal(meme.getState().timeRemaining, 20);
+  meme.getState().startCaptionPhase('next', '/next', false, 2);
+  assert.equal(meme.getState().timeRemaining, 45);
+});
 
 test('Would You Rather gives neither side points for a tie and scores each round once', () => {
   wyr.getState().initFromLobby(players.slice(0, 2));
@@ -172,6 +201,11 @@ test('three encrypted channels deliver private answers, reject spoofed sender ID
   const host = connect('a'); let b = connect('b'); const c = connect('c');
   t.after(async () => { await Promise.all(channels.map(channel => channel.unsubscribe())); });
   await until(() => ready.size === 3);
+  const before = bus.packets.filter(p => p.event === 'packet').length;
+  await host.send({ type: 'broadcast', event: 'answer', payload: { text: 'shared update' } });
+  await until(() => delivered.b.length === 1 && delivered.c.length === 1);
+  assert.equal(bus.packets.filter(p => p.event === 'packet').length, before + 1);
+  delivered.b.length = delivered.c.length = 0;
   await host.send({ type: 'broadcast', event: 'own_answer', payload: { targetPlayerId: 'b', answerId: 'secret-id' } });
   await until(() => delivered.b.length === 1);
   assert.equal(delivered.c.length, 0);

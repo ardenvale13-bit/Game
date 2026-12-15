@@ -100,7 +100,7 @@ export default function CAHJudging({ onPickWinner, onReadAloud, onLeave }: CAHJu
       {/* Black Card */}
       <div className="cah-black-card-container">
         <div className="cah-black-card small">
-          <div className="cah-card-text" style={{ fontSize: '1rem' }}>
+          <div className="cah-card-text">
             {currentBlackCard?.text}
           </div>
         </div>

@@ -65,7 +65,7 @@ export function useRealtimeRoom({
     for (const presences of Object.values(state)) {
       for (const presence of presences) {
         const p = presence as PresencePlayer;
-        if (p.id) {
+        if (p.id && !players.some(existing => existing.id === p.id)) {
           players.push(p);
         }
       }
@@ -131,16 +131,18 @@ export function useRealtimeRoom({
     });
 
     const trackPresence = async () => {
-      await channel.track({
-        id: player.id,
-        name: player.name,
-        avatarId: player.avatarId,
-        avatarFilename: player.avatarFilename,
-        isHost: player.isHost,
-        score: player.score,
-        joinedAt: player.joinedAt || Date.now(),
+      const current = playerRef.current;
+      if (!current || channelRef.current !== channel) return;
+      const result = await channel.track({
+        id: current.id,
+        name: current.name,
+        avatarId: current.avatarId,
+        avatarFilename: current.avatarFilename,
+        isHost: current.isHost,
+        score: current.score,
+        joinedAt: current.joinedAt || Date.now(),
       });
-
+      if (channelRef.current !== channel || result !== 'ok') return;
       // NOW it's safe to process sync events
       hasTrackedRef.current = true;
 
@@ -152,12 +154,14 @@ export function useRealtimeRoom({
       onPlayersSyncRef.current?.(syncedPlayers);
     };
 
+    channelRef.current = channel;
     channel
       .subscribe(async (status) => {
+        if (channelRef.current !== channel) return;
         if (status === 'SUBSCRIBED') {
           setIsConnected(true);
           await trackPresence();
-        } else if (status === 'CHANNEL_ERROR') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setIsConnected(false);
           hasTrackedRef.current = false;
         } else if (status === 'CLOSED') {
@@ -166,28 +170,10 @@ export function useRealtimeRoom({
         }
       });
 
-    // Re-track presence periodically to survive silent disconnects.
-    // Supabase presence has a 30s heartbeat; we re-track every 25s
-    // so our presence never expires even if a sync was missed.
-    const heartbeatInterval = setInterval(async () => {
-      if (hasTrackedRef.current && channelRef.current && playerRef.current) {
-        try {
-          await channelRef.current.track({
-            id: playerRef.current.id,
-            name: playerRef.current.name,
-            avatarId: playerRef.current.avatarId,
-            avatarFilename: playerRef.current.avatarFilename,
-            isHost: playerRef.current.isHost,
-            score: playerRef.current.score,
-            joinedAt: playerRef.current.joinedAt || Date.now(),
-          });
-        } catch {
-          // Silent fail — next heartbeat will retry
-        }
-      }
-    }, 25000);
-
-    channelRef.current = channel;
+    // The socket already sends heartbeats. Retry only failed presence registrations.
+    const heartbeatInterval = setInterval(() => {
+      if (!hasTrackedRef.current && channel.state === 'joined') void trackPresence();
+    }, 5000);
 
     return () => {
       clearInterval(heartbeatInterval);
