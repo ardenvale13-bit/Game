@@ -145,6 +145,8 @@ export default function JoinRoom() {
                 >
                   <img
                     src={`/avatars/${avatar.filename}`}
+                    loading="lazy"
+                    decoding="async"
                     alt={avatar.name}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
